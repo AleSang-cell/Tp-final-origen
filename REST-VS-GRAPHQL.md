@@ -38,7 +38,9 @@ La unidad de conteo es cada petición HTTP de API observada. Quedan fuera la nav
 
 | Medición | Pantalla y acción | Rol | Criterio | Commit | Cantidad | Peticiones contadas | Captura en `docs/` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| REST · carga | `/admin.html?vista=pedidos` · recargar con sesión activa | `admin` propuesto | Sesión y carga del listado | Pendiente | Pendiente | Pendiente | Pendiente |
-| REST · cambio | Mismo panel · `abierto` → `preparando` | `admin` propuesto | Cambio, actualización y solicitudes auxiliares de la acción | Pendiente | Pendiente | Pendiente | Pendiente |
+| REST · carga | `/admin.html?vista=pedidos` · recargar con sesión activa | `admin` | Sesión y carga del listado | `431a478` | 2 | `GET /api/auth/yo` (200), `GET /api/pedidos` (200) | [Captura de la carga](docs/mediciones/rest-carga-pedidos.png) |
+| REST · cambio | Mismo panel · `abierto` → `preparando` | `admin` | Cambio, actualización y solicitudes auxiliares de la acción | `431a478` | 3 | `GET /api/csrf-token` (200), `PATCH /api/pedidos/2/estado` (200), `GET /api/pedidos` (200) | [Captura del cambio](docs/mediciones/rest-cambio-estado.png) |
 | GraphQL · carga | Panel migrado · recargar con sesión activa | Pendiente · Fase 4 | Sesión y carga del listado | Pendiente · Fase 4 | Pendiente · Fase 4 | Pendiente · Fase 4 | Pendiente · Fase 4 |
 | GraphQL · cambio | Panel migrado · `abierto` → `preparando` | Pendiente · Fase 4 | Cambio, actualización y solicitudes auxiliares de la acción | Pendiente · Fase 4 | Pendiente · Fase 4 | Pendiente · Fase 4 | Pendiente · Fase 4 |
+
+La medición REST se hizo en una instancia local del TP4 con datos de prueba. Las capturas muestran el panel después de cada acción y el registro Fetch/XHR obtenido con Playwright en Chromium, con caché deshabilitada y un registro por acción. En la carga se observaron 10 peticiones de API en total, de las cuales 2 entran en el conteo del listado. En el cambio se observaron 3, todas incluidas en el conteo.

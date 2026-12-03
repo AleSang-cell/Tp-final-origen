@@ -6,7 +6,7 @@ Trabajo final de **Programación IV (UTN FRBB)**. Valentina abrió una cafeterí
 
 | Sección | Responsable | Estado |
 | --- | --- | --- |
-| Herramienta SDD | Naza | OpenSpec propuesto. Elección grupal, versión e inicialización pendientes. Las reglas del agente están en [AGENTS.md](AGENTS.md). |
+| Herramienta SDD | Naza | OpenSpec 2.3.0 con Claude Code. El contexto está en [openspec/config.yaml](openspec/config.yaml) y las reglas del agente en [AGENTS.md](AGENTS.md). |
 | Levantar el proyecto | Alejo | El arranque REST está documentado abajo. Pendiente el arranque con GraphQL. |
 | Pruebas | Alejo | Abajo están los comandos funcionales, de seguridad y del checklist del TP4. Su validación en la base del final está pendiente. Pendientes los comandos de pruebas unitarias y de integración con Vitest, seguridad GraphQL y E2E con Playwright. |
 | Esquema SDL final | Gian | Pendiente la ruta al esquema de producción y cómo se generan sus tipos. |

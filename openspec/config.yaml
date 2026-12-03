@@ -1,0 +1,27 @@
+schema: spec-driven
+
+context: |
+  Language: Spanish
+  All artifacts must be written in Spanish.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Cafetería Origen es el trabajo final de Programación IV de UTN FRBB.
+  Valentina necesita gestionar el catálogo de la cafetería, los pedidos por mesa,
+  las sesiones del personal y la administración del negocio.
+  El objetivo es migrar la API REST del TP4 a GraphQL y conservar sus reglas
+  de negocio y correcciones de seguridad. La base usa Express y PostgreSQL.
+  El stack de la migración incluye Apollo Server 4, GraphQL 16, TypeScript
+  estricto, Zod, DataLoader, Vitest y Playwright.
+  Consultar AGENTS.md para el flujo de especificación y pruebas, los límites
+  de seguridad y la coordinación de archivos entre responsables.
+
+rules:
+  proposal:
+    - Identificar el alcance, el responsable y el comportamiento del TP4 que se conserva.
+  specs:
+    - Numerar los criterios de aceptación (CA-1, CA-2) y redactarlos como Dado / Cuando / Entonces.
+    - Incluir el fragmento de SDL y los códigos de error de GraphQL cuando correspondan.
+  design:
+    - Documentar los resolvers, los servicios, los loaders, las validaciones con Zod y los riesgos de seguridad que correspondan.
+  tasks:
+    - Vincular cada tarea con su criterio de aceptación y el test que lo cubre.
+    - Seguir el orden de spec aprobada, test en rojo, implementación en verde y refactor si hace falta.
