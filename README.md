@@ -1,14 +1,24 @@
-# ☕ Cafetería Origen — proyecto didáctico de Ciberseguridad
+# ☕ Cafetería Origen — de REST a GraphQL
 
-> Sitio web + API de una cafetería de especialidad **deliberadamente vulnerable**,
-> para el práctico de **Redes y Seguridad (Programación IV)**.
->
-> La historia es la de **Valentina**, que abrió una cafetería de especialidad y
-> necesita ordenar los pedidos que hoy anota en un cuaderno.
+Trabajo final de **Programación IV (UTN FRBB)**. Valentina abrió una cafetería de especialidad y necesita ordenar los pedidos que hoy anota en un cuaderno. El final migra la API REST del TP4 a GraphQL y conserva las correcciones de seguridad del práctico.
 
-El proyecto **funciona**: la web anda, la API responde, los pedidos se calculan
-y los tests pasan. Sobre esa base hay **fallas de seguridad reales** (OWASP Top 10)
-que los alumnos tienen que encontrar, observar, explicar y corregir.
+## Trabajo final
+
+| Sección | Responsable | Estado |
+| --- | --- | --- |
+| Herramienta SDD | Naza | OpenSpec propuesto. Elección grupal, versión e inicialización pendientes. Las reglas del agente están en [AGENTS.md](AGENTS.md). |
+| Levantar el proyecto | Alejo | El arranque REST está documentado abajo. Pendiente el arranque con GraphQL. |
+| Pruebas | Alejo | Abajo están los comandos funcionales, de seguridad y del checklist del TP4. Su validación en la base del final está pendiente. Pendientes los comandos de pruebas unitarias y de integración con Vitest, seguridad GraphQL y E2E con Playwright. |
+| Esquema SDL final | Gian | Pendiente la ruta al esquema de producción y cómo se generan sus tipos. |
+| Ejemplos de operaciones de pedidos | Kloster | Pendientes. |
+| Ejemplos de operaciones de catálogo, sesión y administración | Gian | Pendientes. |
+| Video de entrega | Kloster | Pendiente el enlace. |
+
+- [Seguridad GraphQL](SEGURIDAD-GRAPHQL.md)
+- [Uso de IA](USO-DE-IA.md) y [sesiones con agentes](docs/sesiones/README.md)
+- [Comparación REST vs. GraphQL](REST-VS-GRAPHQL.md)
+
+La documentación que sigue corresponde al TP4 de Redes y Seguridad. El práctico original partía de una aplicación deliberadamente vulnerable para observar y corregir fallas relacionadas con OWASP Top 10. Las referencias al estado inicial describen ese punto de partida didáctico.
 
 ---
 
@@ -16,8 +26,9 @@ que los alumnos tienen que encontrar, observar, explicar y corregir.
 
 Requisitos: **Docker Desktop** (o Docker Engine + Compose v2).
 
+Desde la raíz del repositorio:
+
 ```bash
-cd cafeteria-origen
 docker compose up -d --build
 ```
 
