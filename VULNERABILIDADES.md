@@ -839,7 +839,7 @@ docker compose exec app npm test
 ```
 
 Los 28 tests son **funcionales**: tienen que estar en verde **antes y después**
-de las correcciones. Los helpers (`tests/helpers.ts`) detectan solos el token
+de las correcciones. Los helpers (`tests/legacy/helpers.ts`) detectan solos el token
 anti-CSRF si existe, así que agregar CSRF no rompe la suite.
 
 ### 4. Correr la batería de seguridad

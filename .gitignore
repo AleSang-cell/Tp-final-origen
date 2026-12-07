@@ -5,3 +5,6 @@ uploads/*
 !uploads/.gitkeep
 .DS_Store
 *.zip
+src/graphql/generado.ts
+playwright-report/
+test-results/
