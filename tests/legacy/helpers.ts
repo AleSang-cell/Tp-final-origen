@@ -1,10 +1,10 @@
-import { after } from 'node:test';
+import { afterAll } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
-import app from '../src/app';
-import * as db from '../src/db';
-import { inicializarBase } from '../src/inicializar';
-import type { ProductoConPrecio, Rol } from '../src/tipos';
+import app from '../../src/app';
+import * as db from '../../src/db';
+import { inicializarBase } from '../../src/inicializar';
+import type { ProductoConPrecio, Rol } from '../../src/tipos';
 
 export { app };
 
@@ -16,7 +16,7 @@ type Cuerpo = Record<string, unknown>;
 
 // El pool de PostgreSQL mantiene clientes abiertos: sin cerrarlos, el proceso
 // de test queda esperando y la corrida tarda minutos. Se cierra al terminar.
-after(async () => {
+afterAll(async () => {
   await db.pool.end();
 });
 
