@@ -82,7 +82,7 @@ docker compose exec app npm run test:todo      # todo junto
 > **en verde antes de las correcciones y en verde después** (los helpers ya
 > buscan el token anti-CSRF si existe, así que el token no los rompe).
 >
-> **La batería de seguridad** (`tests/seguridad*.test.ts`) es la que comprueba que
+> **La batería de seguridad** (`tests/legacy/seguridad/`) es la que comprueba que
 > las vulnerabilidades estén **solucionadas**: al principio falla casi entera,
 > porque el proyecto es vulnerable a propósito. Cada test que falla dice **qué
 > corregir y en qué archivo**. Es la **rúbrica automática** del práctico.
