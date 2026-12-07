@@ -1,0 +1,16 @@
+# ESQUEMA PROVISORIO de la pieza 0.C (Kloster).
+# Solo existe para poder levantar Apollo antes de que se mergee la pieza 0.B.
+# Lo reemplaza COMPLETO el esquema de Gian: ante un conflicto, quedarse con el suyo.
+# Los campos son un subconjunto del esquema de referencia de la consigna.
+
+enum Rol { ADMIN BARISTA MOZO CLIENTE }
+
+type Usuario { id: ID! usuario: String! rol: Rol! }
+
+type Query {
+  yo: Usuario
+}
+
+type Mutation {
+  logout: Boolean!
+}
