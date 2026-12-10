@@ -12,6 +12,7 @@ import reportesRoutes from './routes/reportes.routes';
 import comentariosRoutes from './routes/comentarios.routes';
 import adminRoutes from './routes/admin.routes';
 import debugRoutes from './routes/debug.routes';
+import { montarGraphQL } from './graphql/servidor';
 
 const app = express();
 
@@ -51,6 +52,9 @@ app.use(
  * Pendiente (fuera de este bloque): límite de tamaño del cuerpo por ruta,
  * rate limiting global y política de CORS restringida al propio origen.
  */
+// API GraphQL en POST /graphql (va antes del express.json global: tiene su propio parser).
+montarGraphQL(app);
+
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
