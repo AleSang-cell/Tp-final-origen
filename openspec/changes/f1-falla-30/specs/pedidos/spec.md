@@ -4,10 +4,6 @@
 
 Impedir que una consulta pública llegue a datos reservados al personal a través de una relación.
 
-## ADDED Requirements
-
-### SDL
-
 Esta funcionalidad **no agrega ni cambia SDL**. Protege este campo:
 
 ```graphql
@@ -15,6 +11,8 @@ type Mesa {
   pedidos(estado: EstadoPedido): [Pedido!]! # BARISTA, MOZO, ADMIN
 }
 ```
+
+## ADDED Requirements
 
 ### Requirement: Autorización en el campo `Mesa.pedidos`
 

@@ -4,10 +4,6 @@
 
 Permitir que cualquier persona que conozca el id de un pedido vea su estado, sus ítems y su total, sin sesión.
 
-## ADDED Requirements
-
-### SDL
-
 El esquema ya declara estas piezas (pieza 0.B). Esta funcionalidad **no agrega ni cambia SDL**; se transcribe como referencia:
 
 ```graphql
@@ -15,6 +11,8 @@ type Query {
   pedido(id: ID!): Pedido
 }
 ```
+
+## ADDED Requirements
 
 ### Requirement: Consultar un pedido por id sin sesión
 
