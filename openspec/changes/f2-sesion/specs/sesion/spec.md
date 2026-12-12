@@ -48,7 +48,7 @@ type Mutation {
 
 ### Requirement: Límite de intentos por intento de login
 
-El sistema MUST contar cada ejecución de `login` como un intento, aunque varias lleguen en la misma petición con alias. Después de 5 intentos fallidos de una cuenta desde la misma IP, o de 30 intentos fallidos desde la misma IP, MUST responder `TOO_MANY_REQUESTS` con el mensaje `Demasiados intentos. Probá de nuevo más tarde.` durante 15 minutos. Un login correcto MUST NOT consumir cupo.
+El sistema MUST contar cada ejecución de `login` como un intento, también cuando llega con alias. Después de 5 intentos fallidos de una cuenta desde la misma IP, o de 30 intentos fallidos desde la misma IP, MUST responder `TOO_MANY_REQUESTS` con el mensaje `Demasiados intentos. Probá de nuevo más tarde.` durante 15 minutos. Un login correcto MUST NOT consumir cupo.
 
 #### Scenario: CA-6 bloqueo por cuenta
 
@@ -56,11 +56,11 @@ El sistema MUST contar cada ejecución de `login` como un intento, aunque varias
 - **WHEN** Cuando se hace un sexto `login`, incluso con la contraseña correcta
 - **THEN** Entonces recibe `TOO_MANY_REQUESTS` con el mensaje `Demasiados intentos. Probá de nuevo más tarde.`
 
-#### Scenario: CA-7 cada alias cuenta como un intento
+#### Scenario: CA-7 con alias, cada login ejecutado cuenta
 
-- **GIVEN** Dado una sola operación con 6 `login` con alias contra `valentina` y contraseñas equivocadas
-- **WHEN** Cuando se ejecuta la operación
-- **THEN** Entonces los 5 primeros alias reciben `UNAUTHENTICATED` y el sexto recibe `TOO_MANY_REQUESTS`
+- **GIVEN** Dado 5 operaciones, cada una con 2 `login` con alias contra `valentina` y contraseñas equivocadas
+- **WHEN** Cuando se ejecutan una después de la otra y después se hace un `login` más
+- **THEN** Entonces cada operación devuelve un solo error `UNAUTHENTICATED` (GraphQL corta la mutación en el primer error de un campo no nulo, así que el segundo alias no se ejecuta), y el `login` siguiente recibe `TOO_MANY_REQUESTS` porque se contaron 5 intentos fallidos
 
 #### Scenario: CA-8 el login correcto no consume cupo
 

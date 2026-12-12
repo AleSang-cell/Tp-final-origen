@@ -4,8 +4,8 @@
 
 ## 2. Tests en rojo
 
-- [ ] 2.1 `tests/unit/intentos.test.ts`: CA-8, CA-9 y CA-10. Commit `test: sesión (rojo)`.
-- [ ] 2.2 `tests/resolvers/sesion.test.ts`: CA-2 a CA-4 y CA-11 a CA-13. Mismo commit.
+- [ ] 2.1 `tests/unit/intentos.test.ts`: CA-9 y CA-10. Commit `test: sesión (rojo)`.
+- [ ] 2.2 `tests/resolvers/sesion.test.ts`: CA-2 a CA-4, CA-8 y CA-11 a CA-13. Mismo commit.
 - [ ] 2.3 `tests/integracion/sesion-cookie.test.ts`: CA-1 y CA-14 a CA-16. Mismo commit.
 - [ ] 2.4 `tests/seguridad/tp4-sesion.test.ts`: CA-5 a CA-7. Mismo commit.
 

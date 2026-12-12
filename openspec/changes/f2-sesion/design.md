@@ -22,18 +22,18 @@ El TP4 maneja la sesión con una cookie `sid` y un mapa de sesiones en memoria (
 - Dos contadores en memoria con vencimiento: por cuenta (`ip|usuario en minúscula, hasta 64 caracteres`), con tope 5, y por IP, con tope 30. La ventana es de 15 minutos desde el primer fallo, igual que en el TP4.
 - Funciones: `estaBloqueado(ip, usuario)`, `registrarFallo(ip, usuario)` y `reiniciarIntentos()` para los tests. El reloj se puede inyectar (`ahora = Date.now`) para probar el vencimiento (CA-10) sin esperar.
 - La IP sale de `ctx.req.ip`. En los tests de resolvers no hay IP, así que se usa `desconocida`.
-- Como el chequeo vive en el resolver, cada alias de `login` pasa por él (CA-7). GraphQL ejecuta los campos de una mutación en orden, uno después del otro.
+- Como el chequeo vive en el resolver, cada `login` que se ejecuta pasa por él (CA-7). GraphQL ejecuta los campos de una mutación en orden, uno después del otro, y como `login` devuelve `Usuario!` (no nulo), el primer error corta la operación: los alias siguientes no se ejecutan. Por eso una operación con alias suma como mucho un intento fallido. El tope de alias de Alejo (falla 26) rechaza antes de ejecutar las operaciones con muchos alias.
 
 ### Validación (`validaciones/sesion.ts`)
 
-`usuario` de 1 a 64 caracteres y `contrasena` de 1 a 128, los dos recortados. Si falta alguno, el mensaje es `Falta usuario o contraseña.`
+`usuario` recortado, de 1 a 64 caracteres; `contrasena` tal como llega (una contraseña puede tener espacios), de 1 a 128. Si falta alguno, el mensaje es `Falta usuario o contraseña.`; si alguno es más largo, `Usuario o contraseña demasiado largos.`
 
 ### Tests
 
 | Archivo | Nivel | Criterios |
 | --- | --- | --- |
-| `tests/unit/intentos.test.ts` | unitario, con reloj falso | CA-8 (a nivel service), CA-9 y CA-10 |
-| `tests/resolvers/sesion.test.ts` | resolvers (`ejecutar`) | CA-2 a CA-4 y CA-11 a CA-13 |
+| `tests/unit/intentos.test.ts` | unitario, con reloj falso | CA-9 y CA-10 |
+| `tests/resolvers/sesion.test.ts` | resolvers (`ejecutar`) | CA-2 a CA-4, CA-8 y CA-11 a CA-13 |
 | `tests/integracion/sesion-cookie.test.ts` | HTTP (`agenteGraphQL`) | CA-1, CA-14, CA-15 y CA-16 |
 | `tests/seguridad/tp4-sesion.test.ts` | seguridad | CA-5, CA-6 y CA-7 |
 
