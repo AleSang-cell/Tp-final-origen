@@ -7,6 +7,10 @@ export interface FiltrosCatalogo {
   tipo?: string;
   variedad?: string;
   q?: string;
+  /** Precio máximo (GraphQL, f2-catalogo). Se aplica sobre el precio calculado. */
+  precioMax?: number;
+  /** Cantidad máxima de productos (GraphQL, f2-catalogo). Se aplica al final. */
+  limite?: number;
 }
 
 /** Datos que manda el panel de administración al crear o editar. */
@@ -33,7 +37,7 @@ type Id = number | string;
 
 /** Lista productos aplicando los filtros del menú. */
 export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoConPrecio[]> {
-  const { tipo, variedad, q } = filtros;
+  const { tipo, variedad, q, precioMax, limite } = filtros;
 
   const { rows } = await db.query<Producto>(
     `SELECT *
@@ -50,7 +54,27 @@ export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoCon
     [tipo || null, variedad || null, q || null]
   );
 
-  return rows.map((p) => ({ ...p, precio: calcularPrecio(p) }));
+  let productos = rows.map((p) => ({ ...p, precio: calcularPrecio(p) }));
+
+  // El precio no es una columna: se filtra después de calcularlo.
+  // REST pasa la query string sin convertir, por eso se exige que sean números.
+  if (typeof precioMax === 'number') {
+    productos = productos.filter((p) => p.precio <= precioMax);
+  }
+  if (typeof limite === 'number') {
+    productos = productos.slice(0, limite);
+  }
+  return productos;
+}
+
+/** Obtiene un producto por id, solo si está activo (catálogo público de GraphQL). */
+export async function obtenerActivo(id: Id): Promise<ProductoConPrecio | null> {
+  const { rows } = await db.query<Producto>(
+    'SELECT * FROM productos WHERE id = $1 AND activo = true',
+    [id]
+  );
+  if (!rows[0]) return null;
+  return { ...rows[0], precio: calcularPrecio(rows[0]) };
 }
 
 /** Obtiene un producto por id. */
