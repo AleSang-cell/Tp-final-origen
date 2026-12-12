@@ -1,16 +1,95 @@
-# ESQUEMA PROVISORIO de la pieza 0.C (Kloster).
-# Solo existe para poder levantar Apollo antes de que se mergee la pieza 0.B.
-# Lo reemplaza COMPLETO el esquema de Gian: ante un conflicto, quedarse con el suyo.
-# Los campos son un subconjunto del esquema de referencia de la consigna.
+# Contrato de la API GraphQL de Cafetería Origen: única fuente de verdad de los tipos.
+# Dueño: Gian (pieza 0.B). Spec: openspec/changes/f0b-contrato-graphql
+#
+# ARCHIVO CONGELADO: un cambio va en un PR propio y chico (rama schema/<que-cambia>).
+# Los comentarios de cada operación indican qué rol la puede usar; el control real
+# lo hace cada resolver con requiereSesion / requiereRol (src/graphql/autorizacion.ts).
+# Los enums tienen valores internos (los de la base): ver src/graphql/resolvers/enums.ts.
+# resetear y sembrar NO van acá: viven en schema.test.graphql (solo NODE_ENV=test).
 
+enum TipoProducto { EXPRESO FILTRADO PASTELERIA }
+enum EstadoPedido { PENDIENTE EN_PREPARACION LISTO ENTREGADO CANCELADO }
 enum Rol { ADMIN BARISTA MOZO CLIENTE }
 
+type Variedad { nombre: String! descripcion: String! }
+
+type Producto {
+  id: ID!
+  tipo: TipoProducto!
+  nombre: String!
+  tamanio: String
+  gramosCafe: Int
+  variedad: Variedad
+  precio: Int! # resultado de calcularPrecio(), en pesos
+}
+
+type ItemPedido { producto: Producto! cantidad: Int! subtotal: Int! }
+
+type Mesa {
+  id: ID!
+  numero: Int!
+  pedidos(estado: EstadoPedido): [Pedido!]! # BARISTA, MOZO, ADMIN (falla 30)
+}
+
+type Pedido {
+  id: ID!
+  mesa: Mesa # null = para retirar en la barra
+  estado: EstadoPedido!
+  items: [ItemPedido!]!
+  total: Int!
+  creadoEn: String! # ISO 8601
+}
+
+type Resena { id: ID! autor: String! texto: String! puntaje: Int! creadaEn: String! }
 type Usuario { id: ID! usuario: String! rol: Rol! }
+type ReporteOrigen { origen: String! unidades: Int! facturado: Int! }
+
+type ProductoVendido { nombre: String! tipo: TipoProducto! unidades: Int! }
+type UnidadesPorTipo { tipo: TipoProducto! unidades: Int! }
+type ResumenVentas {
+  facturado: Int!
+  pedidos: Int!
+  ticketPromedio: Int!
+  masVendido: ProductoVendido
+  unidadesPorTipo: [UnidadesPorTipo!]!
+}
+
+input FiltroProductos { tipo: TipoProducto origen: String texto: String precioMax: Int }
+input ItemPedidoInput { productoId: ID! cantidad: Int! }
+input NuevoPedidoInput { mesaId: Int items: [ItemPedidoInput!]! }
+input ProductoInput {
+  tipo: TipoProducto!
+  nombre: String!
+  origen: String
+  tamanio: String
+  gramosCafe: Int
+  precioBase: Int!
+  precioPorGramo: Int
+  descripcion: String
+}
 
 type Query {
+  productos(filtro: FiltroProductos, limite: Int): [Producto!]!
+  producto(id: ID!): Producto
+  pedido(id: ID!): Pedido
+  pedidos(mesaId: Int, estado: EstadoPedido, limite: Int): [Pedido!]! # BARISTA, MOZO, ADMIN
+  resenas: [Resena!]!
+  reportePorOrigen(desde: String, hasta: String): [ReporteOrigen!]! # ADMIN
+  resumenVentas: ResumenVentas! # ADMIN
+  usuarios: [Usuario!]! # ADMIN
   yo: Usuario
 }
 
 type Mutation {
+  login(usuario: String!, contrasena: String!): Usuario!
   logout: Boolean!
+  crearPedido(input: NuevoPedidoInput!): Pedido!
+  cambiarEstadoPedido(id: ID!, estado: EstadoPedido!): Pedido! # BARISTA, ADMIN
+  crearResena(texto: String!, puntaje: Int!): Resena! # usuario logueado
+  cambiarRol(usuarioId: ID!, rol: Rol!): Usuario! # ADMIN
+  probarConexion(host: String!): Boolean! # ADMIN
+  crearProducto(input: ProductoInput!): Producto! # ADMIN
+  actualizarProducto(id: ID!, input: ProductoInput!): Producto! # ADMIN
+  eliminarProducto(id: ID!): Producto! # ADMIN
+  cambiarContrasena(nueva: String!): Boolean! # ADMIN, como en el TP4
 }
