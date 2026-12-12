@@ -30,18 +30,18 @@ SELECT pr.variedad AS origen,
   JOIN productos pr ON pr.id = pi.producto_id
  WHERE pr.variedad IS NOT NULL
    AND pe.estado <> 'cancelado'
-   AND ($1::timestamptz IS NULL OR pe.creado_en >= $1)
-   AND ($2::timestamptz IS NULL OR pe.creado_en < $2)
+   AND pe.creado_en >= $1::timestamptz
+   AND pe.creado_en < $2::timestamptz
  GROUP BY pr.variedad
  ORDER BY pr.variedad
 ```
 
-El límite superior se calcula en JavaScript como el día siguiente a `hasta`, para incluir el día completo sin aritmética de fechas en SQL (que pg-mem no siempre soporta).
+El límite superior se calcula en JavaScript como el día siguiente a `hasta`, para incluir el día completo sin aritmética de fechas en SQL (que pg-mem no siempre soporta). Sin fechas, el service usa límites amplios (1970 y 3000) en lugar de parámetros nulos, para que la consulta sea siempre la misma. Las fechas se interpretan en UTC.
 
 ### Prueba de conexión (`services/conexion.service.ts`)
 
 - `HOSTS_PERMITIDOS` se mueve acá. `admin.routes.ts` lo puede seguir teniendo hasta el cierre.
-- `probarConexion(host, ejecutar = ejecutarPing)`: si el host no está en la lista, lanza `errorEntrada('Servidor no permitido.')` antes de ejecutar nada. Si está, llama a `ejecutar('ping', ['-c', '3', host])`, que usa `spawn` con `shell: false` y resuelve con el código de salida.
+- `probarConexion(host, ejecutar = ejecutarPing)`: si el host no está en la lista, lanza `errorEntrada('Servidor no permitido.')` antes de ejecutar nada. Si está, llama a `ejecutar('ping', ['-c', '3', host], { shell: false })`; el ejecutor real usa `spawn` con esas opciones y resuelve con el código de salida.
 - El ejecutor se puede reemplazar en los tests (CA-15): así no dependen de que exista `ping` ni de su sintaxis en Windows.
 
 ### Validación (`validaciones/admin.ts`)
@@ -58,7 +58,7 @@ El límite superior se calcula en JavaScript como el día siguiente a `hasta`, p
 | Archivo | Nivel | Criterios |
 | --- | --- | --- |
 | `tests/unit/admin-zod.test.ts` | unitario | CA-7, CA-11 y CA-12 |
-| `tests/unit/conexion.test.ts` | unitario, con ejecutor falso | CA-15 |
+| `tests/unit/conexion.test.ts` | unitario, con ejecutor falso | CA-13 y CA-14 (que no se ejecuta nada) y CA-15 |
 | `tests/resolvers/admin.test.ts` | resolvers (`ejecutar`) | CA-3 a CA-6 y CA-8 a CA-10 |
 | `tests/seguridad/tp4-admin.test.ts` | seguridad | CA-1, CA-2, CA-13 y CA-14 |
 

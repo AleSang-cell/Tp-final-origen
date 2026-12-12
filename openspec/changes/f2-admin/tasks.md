@@ -5,7 +5,7 @@
 ## 2. Tests en rojo
 
 - [ ] 2.1 `tests/unit/admin-zod.test.ts`: CA-7, CA-11 y CA-12. Commit `test: administración (rojo)`.
-- [ ] 2.2 `tests/unit/conexion.test.ts`: CA-15. Mismo commit.
+- [ ] 2.2 `tests/unit/conexion.test.ts`: CA-13 a CA-15. Mismo commit.
 - [ ] 2.3 `tests/resolvers/admin.test.ts`: CA-3 a CA-6 y CA-8 a CA-10. Mismo commit.
 - [ ] 2.4 `tests/seguridad/tp4-admin.test.ts`: CA-1, CA-2, CA-13 y CA-14. Mismo commit.
 
