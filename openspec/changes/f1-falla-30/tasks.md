@@ -1,0 +1,15 @@
+# Tasks
+
+## 1. Tests en rojo
+
+- [ ] 1.1 `tests/seguridad/falla-30.test.ts`: CA-1 a CA-5
+
+## 2. Implementación en verde
+
+- [ ] 2.1 `mesa.resolvers.ts`: `requiereRol` en `Mesa.pedidos` antes del loader (CA-1 a CA-4, sin afectar CA-5)
+
+## 3. Cierre
+
+- [ ] 3.1 `npm test`, `npm run test:seguridad` y `npm run typecheck` en verde
+- [ ] 3.2 Observar la falla a mano en localhost y completar la sección 30 de `SEGURIDAD-GRAPHQL.md`
+- [ ] 3.3 Archivar el cambio de OpenSpec al mergear
