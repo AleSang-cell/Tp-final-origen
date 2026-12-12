@@ -10,6 +10,7 @@ La tabla `comentarios` tiene `autor`, `texto`, `calificacion` y `creado_en`. `co
 
 ## Decisions
 
+- `resenas`: `comentarios.listarRecientes()`, que hace `ORDER BY id DESC LIMIT 50`. El 50 es una constante del service, no una entrada del usuario, así que no hace falta parámetro (CA-10).
 - `crearResena`: `requiereSesion(ctx)`, `validar(esquemaResena, args)` y `comentarios.crear({ autor: usuario.nombre ?? usuario.username, texto, calificacion: puntaje })`.
 - Campos de `Resena`: `puntaje` sale de `calificacion` y `creadaEn` de `creado_en.toISOString()`. Las filas viejas con columnas nulas devuelven `autor` y `texto` vacíos y `puntaje` 0, porque el esquema los declara no nulos.
 - Validación (`validaciones/resenas.ts`): `texto` recortado de 1 a 500 caracteres; `puntaje` entero de 1 a 5. Los mensajes están en la spec.
@@ -19,7 +20,7 @@ La tabla `comentarios` tiene `autor`, `texto`, `calificacion` y `creado_en`. `co
 | Archivo | Nivel | Criterios |
 | --- | --- | --- |
 | `tests/unit/resenas-zod.test.ts` | unitario | CA-4, CA-5 y CA-6 |
-| `tests/resolvers/resenas.test.ts` | resolvers (`ejecutar`) | CA-1, CA-2, CA-3 y CA-7 |
+| `tests/resolvers/resenas.test.ts` | resolvers (`ejecutar`) | CA-1, CA-2, CA-3, CA-7 y CA-10 |
 | `tests/seguridad/tp4-resenas.test.ts` | seguridad | CA-8 y CA-9 |
 
 ## Risks / Trade-offs
