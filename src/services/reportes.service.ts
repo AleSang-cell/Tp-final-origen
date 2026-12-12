@@ -87,6 +87,38 @@ export async function ventasPorVariedad(variedad: string): Promise<VentaPorVarie
   return rows;
 }
 
+export interface VentaPorOrigen {
+  origen: string;
+  unidades: Numerico;
+  facturado: Numerico;
+}
+
+/**
+ * Ventas por origen entre dos fechas (GraphQL, f2-admin). Consulta parametrizada.
+ * desde se incluye y hasta se excluye; sin fechas se cuentan todos los pedidos.
+ * Los pedidos cancelados no cuentan. La pastelería (sin origen) queda afuera.
+ */
+export async function ventasPorOrigen(rango: { desde?: Date; hasta?: Date } = {}): Promise<VentaPorOrigen[]> {
+  const desde = rango.desde ?? new Date(0);
+  const hasta = rango.hasta ?? new Date('3000-01-01T00:00:00Z');
+  const { rows } = await db.query<VentaPorOrigen>(
+    `SELECT pr.variedad AS origen,
+            SUM(pi.cantidad) AS unidades,
+            SUM(pi.cantidad * pi.precio_unitario) AS facturado
+       FROM pedido_items pi
+       JOIN pedidos pe ON pe.id = pi.pedido_id
+       JOIN productos pr ON pr.id = pi.producto_id
+      WHERE pr.variedad IS NOT NULL
+        AND pe.estado <> 'cancelado'
+        AND pe.creado_en >= $1::timestamptz
+        AND pe.creado_en < $2::timestamptz
+      GROUP BY pr.variedad
+      ORDER BY pr.variedad`,
+    [desde.toISOString(), hasta.toISOString()]
+  );
+  return rows;
+}
+
 /** Ticket promedio por pedido. */
 export async function ticketPromedio(): Promise<{ promedio: Numerico }> {
   const { rows } = await db.query<{ promedio: Numerico }>(
