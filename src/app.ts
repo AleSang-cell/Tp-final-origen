@@ -11,6 +11,7 @@ import pedidosRoutes from './routes/pedidos.routes';
 import reportesRoutes from './routes/reportes.routes';
 import comentariosRoutes from './routes/comentarios.routes';
 import adminRoutes from './routes/admin.routes';
+import imagenesRoutes from './routes/imagenes.routes';
 import debugRoutes from './routes/debug.routes';
 import { montarGraphQL } from './graphql/servidor';
 
@@ -54,6 +55,9 @@ app.use(
  */
 // API GraphQL en POST /graphql (va antes del express.json global: tiene su propio parser).
 montarGraphQL(app);
+
+// Subida de imágenes del panel (va antes del express.json global: tiene su propio límite de 3 MB).
+app.use('/api/admin/imagenes', imagenesRoutes);
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));

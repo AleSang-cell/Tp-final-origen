@@ -19,9 +19,9 @@
 
 | Archivo | Nivel | Criterios |
 | --- | --- | --- |
-| `tests/integracion/imagenes.test.ts` | HTTP (Supertest con el agente de `agenteGraphQL()`) | CA-1 a CA-9 |
+| `tests/integracion/imagenes.test.ts` | HTTP (Supertest con `request.agent(app)`) | CA-1 a CA-9 |
 
-Los tests usan una carpeta de uploads temporal (`UPLOADS_DIR`) y la borran al terminar. El PNG de prueba se arma en memoria con la firma de PNG más relleno hasta el tamaño pedido.
+Los tests usan la carpeta de uploads de la configuración y borran, al terminar cada test, los archivos que guardaron (`config.uploadsDir` se lee al arrancar, así que no se puede cambiar desde el test). El login se hace por REST (`POST /api/auth/login`), para no depender del PR de sesión de GraphQL. El PNG de prueba se arma en memoria con la firma de PNG más relleno hasta el tamaño pedido.
 
 ## Risks / Trade-offs
 
