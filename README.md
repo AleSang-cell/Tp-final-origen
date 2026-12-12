@@ -11,7 +11,7 @@ Trabajo final de **Programación IV (UTN FRBB)**. Valentina abrió una cafeterí
 | Pruebas | Alejo | Abajo están los comandos funcionales, de seguridad y del checklist del TP4. Su validación en la base del final está pendiente. Pendientes los comandos de pruebas unitarias y de integración con Vitest, seguridad GraphQL y E2E con Playwright. |
 | Esquema SDL final | Gian | `src/graphql/schema.graphql` (contrato congelado). Los tipos de TypeScript se generan con `npm run codegen` en `src/graphql/generado.ts`, que no se versiona. |
 | Ejemplos de operaciones de pedidos | Kloster | Pendientes. |
-| Ejemplos de operaciones de catálogo, sesión y administración | Gian | Pendientes. |
+| Ejemplos de operaciones de catálogo, sesión y administración | Gian | Catálogo: `query { productos(filtro: { tipo: EXPRESO, origen: "Colombia" }, limite: 5) { nombre precio variedad { nombre } } }` y `query { producto(id: "1") { nombre tamanio gramosCafe } }`. Sesión, reseñas y administración: pendientes. |
 | Video de entrega | Kloster | Pendiente el enlace. |
 
 - [Seguridad GraphQL](SEGURIDAD-GRAPHQL.md)
