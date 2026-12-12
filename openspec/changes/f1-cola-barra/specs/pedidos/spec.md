@@ -4,10 +4,6 @@
 
 Dar al personal la cola de pedidos y el control de su estado, con transiciones válidas y permisos por rol.
 
-## ADDED Requirements
-
-### SDL
-
 El esquema ya declara estas piezas (pieza 0.B). Esta funcionalidad **no agrega ni cambia SDL**:
 
 ```graphql
@@ -18,6 +14,8 @@ type Mutation {
   cambiarEstadoPedido(id: ID!, estado: EstadoPedido!): Pedido! # BARISTA, ADMIN
 }
 ```
+
+## ADDED Requirements
 
 ### Requirement: Listar la cola de pedidos
 

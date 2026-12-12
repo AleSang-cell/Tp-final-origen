@@ -4,10 +4,6 @@
 
 Resolver las relaciones de los pedidos con una cantidad de consultas SQL que no dependa de cuántos pedidos o ítems haya.
 
-## ADDED Requirements
-
-### SDL
-
 Esta funcionalidad **no agrega ni cambia SDL**. Optimiza estos campos:
 
 ```graphql
@@ -17,6 +13,8 @@ type Mesa { pedidos(estado: EstadoPedido): [Pedido!]! }
 ```
 
 No agrega códigos de error: un fallo inesperado de la base sigue siendo `INTERNAL_SERVER_ERROR` con mensaje genérico.
+
+## ADDED Requirements
 
 ### Requirement: Cantidad fija de consultas
 

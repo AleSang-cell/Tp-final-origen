@@ -4,10 +4,6 @@
 
 Permitir que cualquier cliente, con o sin sesión, cree un pedido por GraphQL con entrada validada, total calculado por el dominio y estado inicial `PENDIENTE`.
 
-## ADDED Requirements
-
-### SDL
-
 El esquema ya declara estas piezas (pieza 0.B). Esta funcionalidad **no agrega ni cambia SDL**; se transcribe como referencia:
 
 ```graphql
@@ -18,6 +14,8 @@ type Mutation {
   crearPedido(input: NuevoPedidoInput!): Pedido!
 }
 ```
+
+## ADDED Requirements
 
 ### Requirement: Crear un pedido
 
