@@ -6,7 +6,7 @@ La funcionalidad 7 de la consigna pide `resenas` público y `crearResena` para u
 
 - Se implementan `Query.resenas`, `Mutation.crearResena` y los campos de `Resena` en `src/graphql/resolvers/resena.resolvers.ts`.
 - La entrada se valida con Zod en `src/graphql/validaciones/resenas.ts`.
-- Se reutiliza `comentarios.service` (`listar` y `crear`) sin cambios. El esquema no cambia.
+- Se **extiende** `comentarios.service` con `listarRecientes()`, que devuelve como máximo las 50 reseñas más nuevas (parte de la falla 28, pedido de Alejo). `listar` y `crear` no cambian, así que REST sigue igual. El esquema no cambia.
 
 ## Capabilities
 
@@ -26,4 +26,4 @@ Ninguna.
 - **Comportamiento del TP4 que se conserva**: las reseñas se guardan como texto y el sitio las pinta con `textContent` (falla de XSS almacenado corregida en el front); los límites se validan en el servidor.
 - **Comportamiento que cambia**: el autor ya no lo elige el cliente, y el texto admite hasta 500 caracteres (antes 280), como pide la consigna.
 - **Archivos nuevos**: `src/graphql/validaciones/resenas.ts`, `tests/unit/resenas-zod.test.ts`, `tests/resolvers/resenas.test.ts`, `tests/seguridad/tp4-resenas.test.ts`.
-- **Archivos modificados**: `src/graphql/resolvers/resena.resolvers.ts`.
+- **Archivos modificados**: `src/graphql/resolvers/resena.resolvers.ts` y `src/services/comentarios.service.ts`.

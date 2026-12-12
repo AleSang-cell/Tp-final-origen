@@ -19,6 +19,16 @@ type Mutation { crearResena(texto: String!, puntaje: Int!): Resena! }
 - **THEN** Entonces recibe primero la más nueva, y cada una trae `autor`, `texto`, `puntaje` y `creadaEn` en formato ISO 8601
 
 
+### Requirement: Tope de reseñas en el listado
+
+`resenas` MUST devolver como máximo las 50 reseñas más recientes, sin agregar argumentos al esquema (parte de la falla 28, igual que `Mesa.pedidos`).
+
+#### Scenario: CA-10 tope de 50 reseñas
+
+- **GIVEN** Dado 55 reseñas guardadas
+- **WHEN** Cuando un cliente sin sesión ejecuta `resenas`
+- **THEN** Entonces recibe 50 reseñas, empezando por la más nueva
+
 ### Requirement: Crear una reseña
 
 `crearResena` SHALL exigir sesión. El autor MUST salir del nombre del usuario de la sesión. El texto se recorta y MUST tener entre 1 y 500 caracteres; el puntaje MUST ser un entero entre 1 y 5. Si no cumple, MUST responder `BAD_USER_INPUT` sin crear nada.

@@ -36,6 +36,18 @@ export async function listar(): Promise<Comentario[]> {
   return rows;
 }
 
+/**
+ * Las 50 reseñas más nuevas (GraphQL, f2-resenas; parte de la falla 28).
+ * El 50 va escrito en la consulta: es una constante del código, no una entrada
+ * del usuario, y así no hace falta interpolar nada en el SQL.
+ */
+export async function listarRecientes(): Promise<Comentario[]> {
+  const { rows } = await db.query<Comentario>(
+    'SELECT * FROM comentarios ORDER BY id DESC LIMIT 50'
+  );
+  return rows;
+}
+
 /** Crea un comentario. */
 export async function crear({ autor, texto, calificacion }: NuevoComentario): Promise<Comentario> {
   // FALLA: sin validación de longitud ni de rango de calificación.
