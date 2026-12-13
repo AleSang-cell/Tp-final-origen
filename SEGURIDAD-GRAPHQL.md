@@ -232,8 +232,79 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
 **Responsable** — Alejo.
 
-- Qué es — Pendiente.
-- Cómo se observó y evidencia — Pendiente.
-- Cómo se corrigió — Pendiente.
-- Test que la cubre — Pendiente.
-- Qué cambiaríamos en un proyecto real — Pendiente.
+- **Qué es** — Tamaño de petición sin límite. Un documento GraphQL de varios MB satura al parser antes de que actúe cualquier otro control, porque la profundidad, el costo y los alias se miden recién después de parsear. El grupo fijó un máximo de 100 KB para el cuerpo de `/graphql`.
+
+- **Cómo se observó y evidencia** — Con la app en `NODE_ENV=test PORT=3001 npm start` y tres archivos armados con `query Salud { __typename }` más un comentario GraphQL largo: uno de 200 KB, su versión gzip de 286 bytes y uno de 90 KB.
+
+  El límite ya existía, pero solo porque es el valor por defecto de `express.json()`: nada en el código lo fijaba ni lo probaba. El status era el correcto, incluso para el gzip, que se mide descomprimido. Lo que fallaba era el formato: los rechazos del cuerpo los atendía el manejador de errores de REST del TP4, y llegaban como `{"error": …}`, sin `errors`, distinto del resto de `/graphql`.
+
+  ```
+  $ curl -s -i -X POST http://localhost:3001/graphql -H 'Content-Type: application/json' --data-binary @200kb.json
+  HTTP/1.1 413 Payload Too Large
+  {"error":"Solicitud inválida."}
+
+  $ curl -s -i -X POST http://localhost:3001/graphql -H 'Content-Type: application/json' \
+      -H 'Content-Encoding: gzip' --data-binary @200kb.json.gz      # 286 bytes que se expanden a 200 KB
+  HTTP/1.1 413 Payload Too Large
+  {"error":"Solicitud inválida."}
+
+  $ curl -s -i -X POST http://localhost:3001/graphql -H 'Content-Type: application/json' --data-binary '{"query": '
+  HTTP/1.1 400 Bad Request
+  {"error":"Solicitud inválida."}
+
+  $ curl -s -i -X POST http://localhost:3001/graphql -H 'Content-Type: application/json' \
+      -H 'Content-Encoding: br' --data-binary '{"query":"query Salud { __typename }"}'
+  HTTP/1.1 415 Unsupported Media Type
+  {"error":"Solicitud inválida."}
+  ```
+
+  Después del fix:
+
+  ```
+  $ curl … --data-binary @200kb.json
+  HTTP/1.1 413 Payload Too Large
+  {"errors":[{"message":"La petición supera el tamaño máximo de 100 KB.","extensions":{"code":"BAD_REQUEST"}}]}
+
+  $ curl … -H 'Content-Encoding: gzip' --data-binary @200kb.json.gz
+  HTTP/1.1 413 Payload Too Large
+  {"errors":[{"message":"La petición supera el tamaño máximo de 100 KB.","extensions":{"code":"BAD_REQUEST"}}]}
+
+  $ curl … --data-binary '{"query": '
+  HTTP/1.1 400 Bad Request
+  {"errors":[{"message":"El cuerpo de la petición no es un JSON válido.","extensions":{"code":"BAD_REQUEST"}}]}
+
+  $ curl … -H 'Content-Encoding: br' --data-binary '{"query":"query Salud { __typename }"}'
+  HTTP/1.1 415 Unsupported Media Type
+  {"errors":[{"message":"Solicitud inválida.","extensions":{"code":"BAD_REQUEST"}}]}
+
+  $ curl … --data-binary @90kb.json
+  HTTP/1.1 200 OK
+  {"data":{"__typename":"Query"}}
+  ```
+
+  Ninguna respuesta contiene `PayloadTooLargeError`, `entity.too.large` ni `102400`. El log del servidor registra solo el tipo y el status, por ejemplo `[graphql] cuerpo rechazado { type: 'entity.too.large', status: 413 }`. Un JSON roto a `/api/comentarios` sigue respondiendo como antes: 400 `{"error":"Solicitud inválida."}`.
+
+- **Cómo se corrigió** — En `src/graphql/seguridad.ts` y `src/graphql/servidor.ts`.
+  1. La constante `LIMITE_CUERPO_GRAPHQL = '100kb'` y `express.json({ limit: LIMITE_CUERPO_GRAPHQL })` en `montarGraphQL()`. El límite queda explícito y en un solo lugar. Se mide después de descomprimir, así que un gzip chico que se expande no lo esquiva.
+  2. `manejarErroresCuerpo`, un manejador de errores de Express (cuatro parámetros) al final de la cadena de `/graphql`. Reconoce los errores de body-parser con un type guard sin `any` (`type` string y `status` 4xx):
+     - `entity.too.large` → 413 con «La petición supera el tamaño máximo de 100 KB.».
+     - `entity.parse.failed` → 400 con «El cuerpo de la petición no es un JSON válido.».
+     - Cualquier otro error del parser → su status 4xx con «Solicitud inválida.».
+
+     Todos responden con `responderErrorGraphQL` y `BAD_REQUEST`, el mismo formato que los rechazos de origen y de lotes. Lo que no es un error del parser sigue con `next(err)` al manejador global. El manejador de REST (`src/middleware/errores.ts`) no se tocó.
+
+  La cadena de `/graphql` queda así: `verificarOrigenGraphQL` → `express.json({ limit })` → `rechazarLotes` → Apollo → `manejarErroresCuerpo`.
+
+- **Test que la cubre** — `tests/integracion/tamano.test.ts`, por HTTP contra la app.
+  - CA-1 y CA-2: 200 KB y 5 MB reciben 413 con el mensaje del límite.
+  - CA-3: un gzip de menos de 1 KB que se expande a 200 KB recibe 413. Se manda crudo con `.serialize((cuerpo) => cuerpo)`, porque si Supertest lo serializa como JSON el descompresor falla y la respuesta es un 400 que no prueba nada.
+  - CA-4 y CA-5: 90 KB se ejecuta, y el servidor sigue respondiendo después de un rechazo de 5 MB.
+  - CA-6 y CA-7: JSON roto (400) y `Content-Encoding: br` (415) con formato GraphQL.
+  - CA-8: los rechazos no contienen nombres internos, el límite en bytes ni eco del cuerpo, y `extensions` solo trae `code`.
+
+  En el rojo fallaban CA-1, CA-2, CA-3, CA-6, CA-7 y CA-8 por el formato `{"error": …}`. CA-4 y CA-5 ya pasaban.
+
+- **Qué cambiaríamos en un proyecto real** — Pondríamos el límite también en el proxy inverso (por ejemplo, `client_max_body_size 100k` en nginx), para que un cuerpo enorme se corte antes de llegar a Node. Además:
+  - Rechazaríamos `Content-Encoding` si ningún cliente propio comprime. Hoy el servidor descomprime hasta llegar a los 100 KB antes de cortar, un trabajo que no hace falta.
+  - Con persisted queries, el cliente manda solo un hash y las variables, y el límite podría bajar mucho.
+  - Mediríamos en los logs los 413, porque un pico suele indicar un intento de saturar el servidor.
