@@ -4,7 +4,7 @@ Orden: spec aprobada por Naza y mergeada → rama `feat/f3-falla-29` desde `main
 
 ## 1. Tests en rojo
 
-- [x] 1.1 `tests/integracion/batching.test.ts`: CA-1 a CA-5 por HTTP con `agenteGraphQL()`. Verificar que `npm exec -- vitest run tests/integracion/batching.test.ts` falla en CA-1, CA-2 y CA-3, porque hoy el mensaje es «Operation batching disabled.», y que CA-4 y CA-5 pasan.
+- [x] 1.1 `tests/integracion/batching.test.ts`: CA-1 a CA-5 por HTTP con `agenteGraphQL()`. Verificar que `npm exec -- vitest run tests/integracion/batching.test.ts` falla en CA-1, CA-2 y CA-3, porque hoy el mensaje es «Solicitud inválida.» (el `formatError` de `f3-errores` reemplaza el «Operation batching disabled.» de Apollo), y que CA-4 y CA-5 pasan.
 - [x] 1.2 Commit `test: falla 29, batching (rojo)` con el trailer `Co-Authored-By`.
 
 ## 2. Implementación en verde
