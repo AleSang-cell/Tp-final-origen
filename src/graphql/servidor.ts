@@ -8,7 +8,14 @@ import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/dis
 import config from '../config';
 import { crearContexto, type Contexto } from './contexto';
 import { resolvers } from './resolvers';
-import { formatError, pluginSinSugerencias, rechazarLotes, verificarOrigenGraphQL } from './seguridad';
+import {
+  formatError,
+  LIMITE_CUERPO_GRAPHQL,
+  manejarErroresCuerpo,
+  pluginSinSugerencias,
+  rechazarLotes,
+  verificarOrigenGraphQL,
+} from './seguridad';
 
 /** Tipo de resolvers que acepta Apollo (sin depender de @graphql-tools directo). */
 type ResolversApollo = NonNullable<ApolloServerOptionsWithTypeDefs<Contexto>['resolvers']>;
@@ -74,11 +81,13 @@ export function montarGraphQL(app: Express, entorno: string = config.nodeEnv): A
     '/graphql',
     // Si viene Origin, tiene que ser el propio sitio (spec f3-csrf).
     verificarOrigenGraphQL,
-    // Límite por defecto de express.json: 100 KB. Alejo lo fija explícito (falla 32).
-    express.json(),
+    // Falla 32: hasta 100 KB, medidos después de descomprimir.
+    express.json({ limit: LIMITE_CUERPO_GRAPHQL }),
     // Una sola operación por petición: un arreglo se rechaza (falla 29).
     rechazarLotes,
-    expressMiddleware(servidor, { context: crearContexto })
+    expressMiddleware(servidor, { context: crearContexto }),
+    // Falla 32: los cuerpos ilegibles se responden con formato GraphQL.
+    manejarErroresCuerpo
   );
 
   return servidor;
