@@ -6,7 +6,7 @@ Quien compra en el sitio necesita encontrar productos, enviar el carrito sin per
 
 ### Contrato
 
-Fragmento del SDL de producción en `e57762b`. Los nombres de operación del navegador son independientes de los nombres de los campos.
+Fragmento del SDL de producción en `c88e038`. Los nombres de operación del navegador son independientes de los nombres de los campos.
 
 ```graphql
 input FiltroProductos { tipo: TipoProducto origen: String texto: String precioMax: Int }
@@ -36,13 +36,13 @@ El sitio SHALL conservar las tarjetas, los filtros combinables y el resultado de
 
 - **GIVEN** Dado el filtro espresso, origen Colombia y una búsqueda con comillas.
 - **WHEN** Cuando terminan los 250 ms de espera de la búsqueda.
-- **THEN** Entonces `Menu` envía `filtro.tipo = EXPRESO`, `origen` y `texto` intactos. Pide `id`, `nombre`, `tipo`, `precio`, `tamanio` y `variedad { nombre descripcion }`, omite `gramosCafe` y muestra el precio del servidor.
+- **THEN** Entonces `Menu` pasa `tipo: EXPRESO`, `origen: "Colombia"` y el `texto` en la variable `filtro`. Pide `id`, `nombre`, `tipo`, `precio`, `tamanio` y `variedad { nombre descripcion }`, omite `gramosCafe` y muestra el precio calculado por el servidor.
 
 #### Scenario: CA-2 · Distingue menú vacío y fallo de carga
 
 - **GIVEN** Dada una respuesta vacía, una tarjeta de pastelería o una respuesta `BAD_USER_INPUT`.
 - **WHEN** Cuando se completa la búsqueda.
-- **THEN** Entonces el primer caso muestra el aviso de lista vacía y el segundo muestra el mensaje de error como texto. Una variedad nula no impide mostrar pastelería.
+- **THEN** Entonces un arreglo vacío muestra el aviso de lista vacía, la pastelería con `variedad: null` se muestra sin etiqueta de origen y un error se muestra como texto. Una respuesta anterior no reemplaza el resultado del filtro actual.
 
 ### Requirement: Carrito y pedido público
 
@@ -80,19 +80,19 @@ El sitio SHALL reconocer la cookie de la sesión actual y permitir la lectura p�
 
 - **GIVEN** Dada una sesión activa o `yo: null`.
 - **WHEN** Cuando se abre el sitio, se inicia sesión si hace falta y se cierra con `logout`.
-- **THEN** Entonces se muestra `usuario` mientras dura la sesión y luego se vuelve al formulario. El carrito se conserva y la contraseña nunca se guarda.
+- **THEN** Entonces `yo` recupera la sesión o habilita el ingreso. `login` recibe `usuario` y `contrasena` por variables. Se muestra `usuario` hasta que `logout` devuelve `true`. El carrito se conserva y la contraseña nunca se guarda.
 
 #### Scenario: CA-8 · Informa un ingreso rechazado
 
 - **GIVEN** Dado un visitante sin sesión.
-- **WHEN** Cuando el login devuelve `UNAUTHENTICATED` o `TOO_MANY_REQUESTS`.
+- **WHEN** Cuando el login devuelve `BAD_USER_INPUT`, `UNAUTHENTICATED` o `TOO_MANY_REQUESTS`.
 - **THEN** Entonces se muestra el mensaje sin repetir el intento ni dar acceso a publicar.
 
 #### Scenario: CA-9 · Lee y publica una reseña
 
 - **GIVEN** Dadas reseñas con caracteres de marcado.
 - **WHEN** Cuando se leen sin sesión y luego se publica con sesión.
-- **THEN** Entonces autor y texto se ven literalmente, el puntaje se representa con estrellas y `CrearResena` solo envía `texto` y `puntaje` entero. Tras el éxito se limpia el formulario y se actualiza la lista.
+- **THEN** Entonces se muestran hasta 50 reseñas de más nueva a más antigua con `textContent` y estrellas. `CrearResena` envía solo `texto` (1 a 500 caracteres tras recortar) y `puntaje` (entero de 1 a 5). El autor lo determina la sesión. Tras el éxito se limpia el formulario y se actualiza la lista.
 
 #### Scenario: CA-10 · Recupera el borrador tras un rechazo
 

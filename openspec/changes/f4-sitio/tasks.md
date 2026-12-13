@@ -2,7 +2,7 @@
 
 ## 1. Aprobación y dependencias
 
-- [ ] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-sitio` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-sitio`. Verificar el cliente #14 y comprobar cada operación de #7, #8 o #12 con el backend integrado antes de reemplazar su flujo REST.
+- [ ] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-sitio` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-sitio`. Comenzar con CA-1, CA-2 y CA-7 a CA-10 sobre los resolvers integrados. Posponer la migración de CA-3 a CA-6 hasta que Kloster entregue `crearPedido` y `pedido` con sus campos relacionados.
 
 | Criterio | Nombre del test | Archivo |
 | --- | --- | --- |
@@ -21,19 +21,22 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 2. Menú y filtros
 
-- [ ] 2.1 Escribir los tests de CA-1 a CA-2 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 2.2 Conectar `Menu` y los filtros en `app.js` a `productos` de Gian. Verificar CA-1 a CA-2 con los mismos tests y guardar el commit verde.
+- [ ] 2.1 Escribir CA-1 y CA-2 de la tabla con Vitest y jsdom. Comprobar que fallen por el transporte o los datos del TP4 y guardar el commit rojo.
+- [ ] 2.2 Conectar `Menu` a `productos` (#16 y #23) mediante el cliente #14. Verificar ambos casos sin cambios y guardar el commit verde.
 
-## 3. Carrito y pedido público
+## 3. Sesión y reseñas
 
-- [ ] 3.1 Escribir los tests de CA-3 a CA-6 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 3.2 Integrar el carrito, `crearPedido` y `pedido` de Kloster con el formulario y el detalle. Verificar CA-3 a CA-6 con los mismos tests y guardar el commit verde.
+- [ ] 3.1 Escribir CA-7 y CA-8. Verificar el fallo de recuperación de sesión e ingreso y guardar el commit rojo.
+- [ ] 3.2 Integrar `yo`, `login` y `logout` (#17). Verificar CA-7 y CA-8 sin cambios y guardar el commit verde.
+- [ ] 3.3 Escribir CA-9 y CA-10. Verificar el fallo del listado o publicación por GraphQL y guardar el commit rojo.
+- [ ] 3.4 Integrar `resenas` y `crearResena` (#18). Verificar CA-9 y CA-10 sin cambios y guardar el commit verde.
 
-## 4. Sesión y reseñas
+## 4. Carrito, alta y seguimiento
 
-- [ ] 4.1 Escribir los tests de CA-7 a CA-10 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 4.2 Conectar ingreso, salida, recuperación de sesión y lectura y publicación de reseñas con Gian. Verificar CA-7 a CA-10 con los mismos tests y guardar el commit verde.
+- [ ] 4.1 Comprobar que Kloster integró los resolvers de #7 y #8 en `main`. Conservar el flujo REST de pedidos hasta entonces. Ejecutar CA-3 como regresión del carrito y registrar su resultado real.
+- [ ] 4.2 Escribir CA-4 a CA-6 y verificar que fallen por la falta de integración GraphQL. Guardar el commit rojo junto con CA-3.
+- [ ] 4.3 Integrar `crearPedido` y `pedido` con el formulario y el detalle. Verificar CA-3 a CA-6 sin cambiar tests y guardar el commit verde.
 
 ## 5. Integración
 
-- [ ] 5.1 Ejecutar Vitest con jsdom para el archivo de la tabla. Confirmar en navegador compra, seguimiento y sesión con la API real. Registrar resultados de CA-1 a CA-10 y enlaces a los commits en el PR para Alejo. Si se refactoriza, volver a ejecutar los tests.
+- [ ] 5.1 En cada PR, correr Vitest sobre los criterios implementados y probar los flujos correspondientes contra la API real. Registrar los criterios, los commits rojo y verde y los resultados para Alejo. Repetir los tests después de cualquier refactor.
