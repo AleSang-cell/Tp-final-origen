@@ -1,13 +1,24 @@
 import * as pedidos from '../../services/pedidos.service';
-import type { ItemPedidoResolvers, MutationResolvers, PedidoResolvers } from '../generado';
+import type {
+  ItemPedidoResolvers,
+  MutationResolvers,
+  PedidoResolvers,
+  QueryResolvers,
+} from '../generado';
 import { validar } from '../validar';
 import { nuevoPedidoSchema } from '../validaciones/pedidos';
 import type { ResolversDeDominio } from './tipos';
 
 /**
  * Resolvers del dominio "pedido".
- * Dueño: Kloster (Fase 1). Spec: openspec/changes/f1-pedidos-crear
+ * Dueño: Kloster (Fase 1). Specs: openspec/changes/f1-pedidos-crear y f1-pedidos-seguir
  */
+
+const Query: Pick<QueryResolvers, 'pedido'> = {
+  /** Público a propósito: conocer el id alcanza. Un id mal formado no llega a la base. */
+  pedido: (_padre, { id }) =>
+    /^\d{1,9}$/.test(id) ? pedidos.obtenerParaSeguimiento(Number(id)) : null,
+};
 
 const Mutation: Pick<MutationResolvers, 'crearPedido'> = {
   /** Público: cualquiera puede pedir, con o sin sesión. */
@@ -34,4 +45,4 @@ const ItemPedido: Pick<ItemPedidoResolvers, 'producto' | 'subtotal'> = {
   subtotal: (padre) => Math.round(Number(padre.precio_unitario) * padre.cantidad),
 };
 
-export const resolversPedido: ResolversDeDominio = { Mutation, Pedido, ItemPedido };
+export const resolversPedido: ResolversDeDominio = { Query, Mutation, Pedido, ItemPedido };
