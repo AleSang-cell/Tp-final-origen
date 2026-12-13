@@ -7,6 +7,7 @@ import { expressMiddleware } from '@apollo/server/express4';
 import config from '../config';
 import { crearContexto, type Contexto } from './contexto';
 import { resolvers } from './resolvers';
+import { formatError } from './seguridad';
 
 /** Tipo de resolvers que acepta Apollo (sin depender de @graphql-tools directo). */
 type ResolversApollo = NonNullable<ApolloServerOptionsWithTypeDefs<Contexto>['resolvers']>;
@@ -36,8 +37,9 @@ export function crearServidorApollo(): ApolloServer<Contexto> {
     typeDefs: leerEsquema(),
     resolvers: resolvers as ResolversApollo,
     // Nunca mandar el stack trace al cliente (fallas 21-22 del TP4).
-    // Alejo completa el tratamiento de errores con formatError.
     includeStacktraceInErrorResponses: false,
+    // Mensajes fijos en castellano y sin detalle interno (spec f3-errores).
+    formatError,
   });
 }
 
