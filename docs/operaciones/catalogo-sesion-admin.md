@@ -1,4 +1,4 @@
-# Operaciones de catálogo, sesión, reseñas y administración
+# Operaciones de catálogo, sesión, reseñas, administración y panel
 
 Responsable: Gian (Fase 2). Contrato: [`src/graphql/schema.graphql`](../../src/graphql/schema.graphql).
 
@@ -118,6 +118,75 @@ Probar la conexión con un servidor de la lista blanca (`proveedor.origen.com`, 
 mutation Probar { probarConexion(host: "proveedor.origen.com") }
 ```
 
+## Panel (rol ADMIN)
+
+### Productos
+
+Alta, edición y baja. El precio que devuelven sale de `calcularPrecio()`, igual que en el menú.
+
+```graphql
+mutation Crear($input: ProductoInput!) {
+  crearProducto(input: $input) { id nombre tipo tamanio gramosCafe precio variedad { nombre } }
+}
+```
+
+```json
+{
+  "input": {
+    "tipo": "EXPRESO", "nombre": "Espresso Doble Brasil", "origen": "Brasil",
+    "tamanio": "Doble", "gramosCafe": 40, "precioBase": 2500, "precioPorGramo": 140
+  }
+}
+```
+
+Devuelve el producto con `precio` 8100 (40 × 140 + 2500). Reglas de `ProductoInput`, todas con `BAD_USER_INPUT`:
+
+| Regla | Mensaje |
+| --- | --- |
+| `nombre` de 2 a 80 caracteres | El nombre debe tener entre 2 y 80 caracteres. |
+| `nombre` que ya existe | Ya existe un producto con ese nombre. |
+| `origen` fuera de la lista | El origen debe ser Brasil, Colombia o Etiopía. |
+| café (`EXPRESO` o `FILTRADO`) sin `origen`, `tamanio` (1 a 30) o `gramosCafe` (1 a 100) | Un café necesita origen, tamaño y gramos. |
+| `PASTELERIA` con `origen`, `tamanio` o `gramosCafe` | La pastelería no lleva origen, tamaño ni gramos. |
+| `precioBase` o `precioPorGramo` fuera de 0 a 1.000.000 | Los precios no pueden ser negativos. |
+| `descripcion` de más de 300 caracteres | La descripción puede tener hasta 300 caracteres. |
+
+`actualizarProducto` recibe el formulario completo (el mismo `ProductoInput`). Si el producto no existe o está dado de baja responde `NOT_FOUND` «El producto no existe.»: una edición no reactiva un producto dado de baja.
+
+```graphql
+mutation Actualizar($id: ID!, $input: ProductoInput!) {
+  actualizarProducto(id: $id, input: $input) { id nombre precio }
+}
+```
+
+`eliminarProducto` es una baja lógica: el producto sale de `productos` y `producto(id)`, pero los pedidos viejos lo conservan. Un id inexistente responde `NOT_FOUND`.
+
+```graphql
+mutation Eliminar($id: ID!) { eliminarProducto(id: $id) { id nombre } }
+```
+
+### Contraseña
+
+Cambia la contraseña del usuario de la sesión (solo ADMIN, como en el TP4). La nueva va de 12 a 128 caracteres y se guarda con bcrypt. La sesión actual sigue abierta.
+
+```graphql
+mutation Cambiar($nueva: String!) { cambiarContrasena(nueva: $nueva) }   # true
+```
+
+### Resumen de ventas
+
+```graphql
+query Resumen {
+  resumenVentas {
+    facturado pedidos ticketPromedio
+    masVendido { nombre tipo unidades }
+    unidadesPorTipo { tipo unidades }
+  }
+}
+```
+
+Con un pedido de 2 Espresso Mediano Colombia y otro de un muffin devuelve `facturado` 17220, `pedidos` 2, `ticketPromedio` 8610, `masVendido` el espresso con 2 unidades y `unidadesPorTipo` `EXPRESO` 2 y `PASTELERIA` 1. Los pedidos cancelados no cuentan. Sin ventas, todo vale 0, `masVendido` es `null` y `unidadesPorTipo` viene vacío.
+
 ## Imágenes del panel (REST)
 
 GraphQL no está pensado para enviar archivos, así que la subida sigue en REST:
@@ -125,5 +194,3 @@ GraphQL no está pensado para enviar archivos, así que la subida sigue en REST:
 - `POST /api/admin/imagenes`, con sesión de admin y cabecera `x-csrf-token`.
 - Cuerpo JSON `{ "nombre": "foto.png", "contenidoBase64": "..." }`: PNG, JPG, GIF o WEBP de hasta 2 MB.
 - Responde `200 { "url": "/uploads/<uuid>.png", "bytes": 12345 }`, o `400` / `413 { "error": "..." }`.
-
-Las operaciones del panel (`crearProducto`, `actualizarProducto`, `eliminarProducto`, `cambiarContrasena` y `resumenVentas`) se agregan acá con `f2-panel`.
