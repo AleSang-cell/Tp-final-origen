@@ -1,4 +1,4 @@
-import type { ApolloServerOptions } from '@apollo/server';
+import type { ApolloServerOptions, ApolloServerPlugin } from '@apollo/server';
 import { ApolloServerErrorCode, unwrapResolverError } from '@apollo/server/errors';
 import type { NextFunction, Request, Response } from 'express';
 import type { GraphQLFormattedError } from 'graphql';
@@ -9,7 +9,7 @@ import { CODIGOS } from './errores';
 
 /**
  * Límites de seguridad de la API GraphQL.
- * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores y f3-csrf
+ * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores, f3-csrf y f3-falla-31
  */
 
 // --- formatError -------------------------------------------------------------
@@ -132,3 +132,34 @@ export function rechazarLotes(req: Request, res: Response, next: NextFunction): 
   }
   next();
 }
+
+// --- Falla 31: sugerencias ---------------------------------------------------
+
+/** Frase final «Did you mean …?» de graphql-js 16, con una o varias sugerencias. */
+const SUGERENCIA = / ?Did you mean .+\?$/;
+
+/**
+ * Quita la sugerencia del final de un mensaje y deja intacto el resto.
+ * Anclada al final para no tocar un texto que la incluya en el medio.
+ */
+export function quitarSugerencias(mensaje: string): string {
+  return mensaje.replace(SUGERENCIA, '');
+}
+
+/**
+ * Falla 31: ningún error sugiere nombres del esquema. didEncounterErrors recibe
+ * los errores de todas las etapas (validación, variables y ejecución) antes de
+ * formatError, así cubre también los de variables, que
+ * hideSchemaDetailsFromClientErrors no limpia.
+ */
+export const pluginSinSugerencias: ApolloServerPlugin<Contexto> = {
+  async requestDidStart() {
+    return {
+      async didEncounterErrors({ errors }) {
+        for (const error of errors) {
+          error.message = quitarSugerencias(error.message);
+        }
+      },
+    };
+  },
+};

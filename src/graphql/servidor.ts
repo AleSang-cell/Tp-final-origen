@@ -8,7 +8,7 @@ import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/dis
 import config from '../config';
 import { crearContexto, type Contexto } from './contexto';
 import { resolvers } from './resolvers';
-import { formatError, rechazarLotes, verificarOrigenGraphQL } from './seguridad';
+import { formatError, pluginSinSugerencias, rechazarLotes, verificarOrigenGraphQL } from './seguridad';
 
 /** Tipo de resolvers que acepta Apollo (sin depender de @graphql-tools directo). */
 type ResolversApollo = NonNullable<ApolloServerOptionsWithTypeDefs<Contexto>['resolvers']>;
@@ -51,8 +51,11 @@ export function crearServidorApollo(entorno: string = config.nodeEnv): ApolloSer
     allowBatchedHttpRequests: false,
     // Falla 25: en producción nadie descarga el esquema con __schema / __type.
     introspection: entorno !== 'production',
+    // Falla 31: sin «Did you mean…» en ningún entorno. La opción de Apollo limpia
+    // la validación; pluginSinSugerencias cubre además los errores de variables.
+    hideSchemaDetailsFromClientErrors: true,
     // Sin Sandbox ni landing page en ningún entorno: GET /graphql nunca da HTML.
-    plugins: [ApolloServerPluginLandingPageDisabled()],
+    plugins: [ApolloServerPluginLandingPageDisabled(), pluginSinSugerencias],
   });
 }
 
