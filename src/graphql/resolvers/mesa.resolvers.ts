@@ -1,3 +1,4 @@
+import { requiereRol } from '../autorizacion';
 import type { MesaResolvers, PedidoResolvers } from '../generado';
 import type { ResolversDeDominio } from './tipos';
 
@@ -14,8 +15,12 @@ const Pedido: Pick<PedidoResolvers, 'mesa'> = {
 };
 
 const Mesa: Pick<MesaResolvers, 'pedidos'> = {
-  /** El filtro va en memoria: una sola consulta aunque haya alias con estados distintos. */
+  /**
+   * Solo el personal (falla 30): a la mesa también se llega desde una consulta pública.
+   * El filtro va en memoria: una sola consulta aunque haya alias con estados distintos.
+   */
   pedidos: async (padre, { estado }, ctx) => {
+    requiereRol(ctx, 'barista', 'mozo', 'admin');
     const pedidos = await ctx.loaders.pedidosPorMesa.load(padre.id);
     return pedidos.filter((p) => !estado || p.estado === estado).slice(0, MAXIMO_POR_MESA);
   },
