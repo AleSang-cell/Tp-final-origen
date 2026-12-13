@@ -1,4 +1,8 @@
 import { describe, it, expect, afterAll } from 'vitest';
+import type { Server } from 'http';
+import request from 'supertest';
+
+import app from '../../src/app';
 import { agenteGraphQL } from '../helpers/graphql';
 import { cerrarBase } from '../helpers/base';
 
@@ -70,17 +74,30 @@ describe('F3 · Las peticiones del propio sitio se aceptan', () => {
   });
 
   it('CA-6: un POST con JSON del mismo origen se acepta', async () => {
-    const peticion = agenteGraphQL().http.post('/graphql');
-    // El Host que manda Supertest sale de la URL del servidor efímero que levanta.
-    const host = new URL(peticion.url).host;
+    // Se levanta el servidor a mano para conocer el puerto: Supertest lo elige
+    // recién al enviar, y el Host que manda es 127.0.0.1:<puerto>.
+    const servidor = await new Promise<Server>((resolve) => {
+      const enEscucha = app.listen(0, '127.0.0.1', () => resolve(enEscucha));
+    });
 
-    const respuesta = await peticion
-      .set('Content-Type', 'application/json')
-      .set('Origin', `http://${host}`)
-      .send({ query: CONSULTA });
+    try {
+      const direccion = servidor.address();
+      if (direccion === null || typeof direccion === 'string') {
+        throw new Error('El servidor de prueba no tiene una dirección TCP');
+      }
+      const host = `127.0.0.1:${direccion.port}`;
 
-    expect(respuesta.status).toBe(200);
-    expect(respuesta.body.data?.__typename).toBe('Query');
+      const respuesta = await request(servidor)
+        .post('/graphql')
+        .set('Content-Type', 'application/json')
+        .set('Origin', `http://${host}`)
+        .send({ query: CONSULTA });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.data?.__typename).toBe('Query');
+    } finally {
+      await new Promise<void>((resolve) => servidor.close(() => resolve()));
+    }
   });
 
   it('CA-7: un GET de consulta con cabecera propia se acepta', async () => {
