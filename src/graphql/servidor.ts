@@ -3,6 +3,7 @@ import path from 'path';
 import express, { type Express } from 'express';
 import { ApolloServer, type ApolloServerOptionsWithTypeDefs } from '@apollo/server';
 import { expressMiddleware } from '@apollo/server/express4';
+import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/disabled';
 
 import config from '../config';
 import { crearContexto, type Contexto } from './contexto';
@@ -21,9 +22,9 @@ type ResolversApollo = NonNullable<ApolloServerOptionsWithTypeDefs<Contexto>['re
  */
 
 /** Esquema SDL: la única fuente de verdad. En test se suma schema.test.graphql. */
-export function leerEsquema(): string {
+export function leerEsquema(entorno: string = config.nodeEnv): string {
   const base = fs.readFileSync(path.join(__dirname, 'schema.graphql'), 'utf8');
-  if (config.nodeEnv !== 'test') return base;
+  if (entorno !== 'test') return base;
   const soloTest = fs.readFileSync(path.join(__dirname, 'schema.test.graphql'), 'utf8');
   return `${base}\n${soloTest}`;
 }
@@ -31,10 +32,13 @@ export function leerEsquema(): string {
 /**
  * Crea el ApolloServer. Lo usan montarGraphQL() y el helper de tests
  * ejecutar(), así los tests de resolvers prueban la misma configuración.
+ *
+ * El entorno sale de la configuración de la app; los tests lo pasan para crear
+ * el servidor de producción sin cambiar NODE_ENV del proceso (spec f3-falla-25).
  */
-export function crearServidorApollo(): ApolloServer<Contexto> {
+export function crearServidorApollo(entorno: string = config.nodeEnv): ApolloServer<Contexto> {
   return new ApolloServer<Contexto>({
-    typeDefs: leerEsquema(),
+    typeDefs: leerEsquema(entorno),
     resolvers: resolvers as ResolversApollo,
     // Nunca mandar el stack trace al cliente (fallas 21-22 del TP4).
     includeStacktraceInErrorResponses: false,
@@ -43,6 +47,10 @@ export function crearServidorApollo(): ApolloServer<Contexto> {
     // Rechaza las peticiones «simples» que un navegador manda sin preflight
     // (falla 8 del TP4). Explícito para no depender del valor por defecto.
     csrfPrevention: true,
+    // Falla 25: en producción nadie descarga el esquema con __schema / __type.
+    introspection: entorno !== 'production',
+    // Sin Sandbox ni landing page en ningún entorno: GET /graphql nunca da HTML.
+    plugins: [ApolloServerPluginLandingPageDisabled()],
   });
 }
 
@@ -53,8 +61,8 @@ export function crearServidorApollo(): ApolloServer<Contexto> {
  * El arranque es en segundo plano: app.ts sigue exportando la app de forma
  * síncrona y Apollo espera a terminar de arrancar antes de atender.
  */
-export function montarGraphQL(app: Express): ApolloServer<Contexto> {
-  const servidor = crearServidorApollo();
+export function montarGraphQL(app: Express, entorno: string = config.nodeEnv): ApolloServer<Contexto> {
+  const servidor = crearServidorApollo(entorno);
   servidor.startInBackgroundHandlingStartupErrorsByLoggingAndFailingAllRequests();
 
   app.use(
