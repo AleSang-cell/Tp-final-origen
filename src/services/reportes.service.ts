@@ -1,5 +1,5 @@
 import * as db from '../db';
-import type { Numerico } from '../tipos';
+import type { Numerico, TipoProducto } from '../tipos';
 
 export interface Facturacion {
   facturado: Numerico;
@@ -125,4 +125,59 @@ export async function ticketPromedio(): Promise<{ promedio: Numerico }> {
     'SELECT COALESCE(AVG(total), 0) AS promedio FROM pedidos'
   );
   return rows[0];
+}
+
+export interface ResumenDeVentas {
+  facturado: number;
+  pedidos: number;
+  ticketPromedio: number;
+  masVendido: { nombre: string; tipo: TipoProducto; unidades: number } | null;
+  unidadesPorTipo: { tipo: TipoProducto; unidades: number }[];
+}
+
+/**
+ * Indicadores del panel (GraphQL, f2-panel). A diferencia de las funciones de
+ * arriba (que siguen para REST hasta el cierre), los pedidos cancelados no
+ * cuentan y todo vuelve como número. El ticket promedio se redondea al entero.
+ */
+export async function resumenVentas(): Promise<ResumenDeVentas> {
+  const totales = await db.query<Facturacion>(
+    `SELECT COALESCE(SUM(total), 0) AS facturado, COUNT(*) AS pedidos
+       FROM pedidos
+      WHERE estado <> 'cancelado'`
+  );
+  const facturado = Number(totales.rows[0]?.facturado ?? 0);
+  const pedidos = Number(totales.rows[0]?.pedidos ?? 0);
+
+  const masVendido = await db.query<{ nombre: string; tipo: TipoProducto; unidades: Numerico }>(
+    `SELECT pr.nombre, pr.tipo, SUM(pi.cantidad) AS unidades
+       FROM pedido_items pi
+       JOIN pedidos pe ON pe.id = pi.pedido_id
+       JOIN productos pr ON pr.id = pi.producto_id
+      WHERE pe.estado <> 'cancelado'
+      GROUP BY pr.id, pr.nombre, pr.tipo
+      ORDER BY unidades DESC, pr.id
+      LIMIT 1`
+  );
+  const primero = masVendido.rows[0];
+
+  const porTipo = await db.query<{ tipo: TipoProducto; unidades: Numerico }>(
+    `SELECT pr.tipo, SUM(pi.cantidad) AS unidades
+       FROM pedido_items pi
+       JOIN pedidos pe ON pe.id = pi.pedido_id
+       JOIN productos pr ON pr.id = pi.producto_id
+      WHERE pe.estado <> 'cancelado'
+      GROUP BY pr.tipo
+      ORDER BY unidades DESC, pr.tipo`
+  );
+
+  return {
+    facturado,
+    pedidos,
+    ticketPromedio: pedidos > 0 ? Math.round(facturado / pedidos) : 0,
+    masVendido: primero
+      ? { nombre: primero.nombre, tipo: primero.tipo, unidades: Number(primero.unidades) }
+      : null,
+    unidadesPorTipo: porTipo.rows.map((fila) => ({ tipo: fila.tipo, unidades: Number(fila.unidades) })),
+  };
 }
