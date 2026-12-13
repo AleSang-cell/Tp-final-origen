@@ -9,7 +9,7 @@ import { CODIGOS } from './errores';
 
 /**
  * Límites de seguridad de la API GraphQL.
- * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores, f3-csrf y f3-falla-31
+ * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores, f3-csrf, f3-falla-31 y f3-falla-32
  */
 
 // --- formatError -------------------------------------------------------------
@@ -23,6 +23,8 @@ export const MENSAJES_ERROR = {
   ERROR_INTERNO: 'Error interno del servidor.',
   ORIGEN_NO_PERMITIDO: 'Origen no permitido.',
   UNA_OPERACION_POR_PETICION: 'Se permite una sola operación por petición.',
+  CUERPO_DEMASIADO_GRANDE: 'La petición supera el tamaño máximo de 100 KB.',
+  JSON_INVALIDO: 'El cuerpo de la petición no es un JSON válido.',
 } as const;
 
 /** Los cinco códigos del contrato (errores.ts): su mensaje llega sin cambios. */
@@ -163,3 +165,53 @@ export const pluginSinSugerencias: ApolloServerPlugin<Contexto> = {
     };
   },
 };
+
+// --- Falla 32: tamaño del cuerpo ---------------------------------------------
+
+/**
+ * Tamaño máximo del cuerpo de POST /graphql, medido después de descomprimir.
+ * Lo usa express.json() en montarGraphQL(); el mensaje del 413 lo cita.
+ */
+export const LIMITE_CUERPO_GRAPHQL = '100kb';
+
+/** Error que lanza express.json() (body-parser): trae type y un status 4xx. */
+interface ErrorDelCuerpo {
+  type: string;
+  status: number;
+}
+
+function esErrorDelCuerpo(err: unknown): err is ErrorDelCuerpo {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'type' in err &&
+    typeof err.type === 'string' &&
+    'status' in err &&
+    typeof err.status === 'number' &&
+    err.status >= 400 &&
+    err.status < 500
+  );
+}
+
+/**
+ * Falla 32: responde con formato GraphQL los cuerpos que express.json() no
+ * pudo leer, antes de que lleguen al manejador de errores de REST.
+ * Express lo reconoce como manejador de errores por sus cuatro parámetros.
+ * Lo que no es un error del parser sigue con next(err) al manejador global.
+ */
+export function manejarErroresCuerpo(err: unknown, _req: Request, res: Response, next: NextFunction): void {
+  if (!esErrorDelCuerpo(err)) {
+    next(err);
+    return;
+  }
+  // Solo el tipo y el status: nunca el cuerpo recibido.
+  console.error('[graphql] cuerpo rechazado', { type: err.type, status: err.status });
+
+  if (err.type === 'entity.too.large') {
+    responderErrorGraphQL(res, 413, MENSAJES_ERROR.CUERPO_DEMASIADO_GRANDE, ApolloServerErrorCode.BAD_REQUEST);
+  } else if (err.type === 'entity.parse.failed') {
+    responderErrorGraphQL(res, 400, MENSAJES_ERROR.JSON_INVALIDO, ApolloServerErrorCode.BAD_REQUEST);
+  } else {
+    responderErrorGraphQL(res, err.status, MENSAJES_ERROR.SOLICITUD_INVALIDA, ApolloServerErrorCode.BAD_REQUEST);
+  }
+}
