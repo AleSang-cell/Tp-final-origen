@@ -1,4 +1,4 @@
-import { NOTAS_ORIGEN } from '../../catalogo';
+import { NOTAS_ORIGEN, calcularPrecio } from '../../catalogo';
 import * as catalogo from '../../services/catalogo.service';
 import type { ProductoResolvers, QueryResolvers } from '../generado';
 import { validar } from '../validar';
@@ -7,7 +7,7 @@ import type { ResolversDeDominio } from './tipos';
 
 /**
  * Resolvers del dominio "producto".
- * Dueño: Gian (Fase 2). Specs: openspec/changes/f2-catalogo
+ * Dueño: Gian (Fase 2). Specs: openspec/changes/f2-catalogo y f2-precio
  *
  * Los resolvers validan la entrada y llaman a catalogo.service: no tienen SQL.
  * El padre de cada campo de Producto es la fila de la tabla productos
@@ -25,7 +25,14 @@ const Query: Pick<QueryResolvers, 'productos' | 'producto'> = {
   },
 };
 
-const Producto: Pick<ProductoResolvers, 'tamanio' | 'gramosCafe' | 'variedad'> = {
+const Producto: Pick<ProductoResolvers, 'precio' | 'tamanio' | 'gramosCafe' | 'variedad'> = {
+  /**
+   * Precio de dominio (f2-precio): siempre calcularPrecio() de las columnas de
+   * la fila, nunca el `precio` que pueda traer. Así vale lo mismo venga del
+   * catálogo, de los loaders de pedidos o del panel. Math.round() evita
+   * decimales si algún día se cargan precios por gramo con centavos.
+   */
+  precio: (padre) => Math.round(calcularPrecio(padre)),
   tamanio: (padre) => padre.tamano,
   gramosCafe: (padre) => padre.gramos,
   variedad: (padre) =>
