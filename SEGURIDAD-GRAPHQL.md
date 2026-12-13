@@ -106,11 +106,64 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
 **Responsable** — Alejo.
 
-- Qué es — Pendiente.
-- Cómo se observó y evidencia — Pendiente.
-- Cómo se corrigió — Pendiente.
-- Test que la cubre — Pendiente.
-- Qué cambiaríamos en un proyecto real — Pendiente.
+- **Qué es** — Batching sin límite. Si el servidor acepta un arreglo de operaciones en un solo `POST`, un atacante manda cientos de operaciones de una vez. Multiplica el trabajo del servidor con una sola petición HTTP y esquiva los límites que cuentan peticiones, por ejemplo probar 500 contraseñas con 500 `login`.
+
+- **Cómo se observó y evidencia** — Con la app en `NODE_ENV=test PORT=3001 npm start`.
+
+  Primero, con `allowBatchedHttpRequests: true` cambiado a mano en `crearServidorApollo()`. Fue una prueba local, revertida con `git checkout` y sin commitear. Las tres operaciones del arreglo se ejecutan:
+
+  ```
+  $ curl -s -X POST http://localhost:3001/graphql -H 'Content-Type: application/json' \
+      -d '[{"query":"query Salud { __typename }"},{"query":"query Salud { __typename }"},{"query":"query Salud { __typename }"}]'
+  HTTP/1.1 200 OK
+  [{"data":{"__typename":"Query"}}
+  ,{"data":{"__typename":"Query"}}
+  ,{"data":{"__typename":"Query"}}
+  ]
+  ```
+
+  Con el código sin tocar, Apollo ya rechazaba el arreglo por su valor por defecto. Su mensaje en inglés («Operation batching disabled.») llega como «Solicitud inválida.», porque lo reemplaza el `formatError` de `f3-errores`. Esa protección dependía de una sola opción que nadie fijaba:
+
+  ```
+  $ curl -s -i -X POST http://localhost:3001/graphql -H 'Content-Type: application/json' -d '[…mismas tres operaciones…]'
+  HTTP/1.1 400 Bad Request
+  {"errors":[{"message":"Solicitud inválida.","extensions":{"code":"BAD_REQUEST"}}]}
+  ```
+
+  Después del fix:
+
+  ```
+  $ curl -s -i -X POST http://localhost:3001/graphql -H 'Content-Type: application/json' -d '[…tres operaciones…]'
+  HTTP/1.1 400 Bad Request
+  {"errors":[{"message":"Se permite una sola operación por petición.","extensions":{"code":"BAD_REQUEST"}}]}
+
+  $ curl … -d '[{"query":"query Salud { __typename }"}]'   → 400, el mismo error
+  $ curl … -d '[]'                                         → 400, el mismo error
+  $ curl … -d '{"query":"query Salud { __typename }"}'
+  HTTP/1.1 200 OK
+  {"data":{"__typename":"Query"}}
+  ```
+
+- **Cómo se corrigió** — Con dos capas.
+  1. `rechazarLotes` (`src/graphql/seguridad.ts`) es un middleware de Express entre `express.json()` y Apollo. Si el cuerpo es un arreglo, responde 400 `BAD_REQUEST` con «Se permite una sola operación por petición.» y no ejecuta ninguna operación. La respuesta se arma con `responderErrorGraphQL`, el mismo helper que usa el control de `Origin` de `f3-csrf`.
+  2. `allowBatchedHttpRequests: false` queda explícito en `crearServidorApollo()`. Así, si alguien saca el middleware, Apollo sigue rechazando.
+
+  La cadena de `/graphql` queda así: `verificarOrigenGraphQL` → `express.json()` → `rechazarLotes` → Apollo.
+
+- **Test que la cubre** — `tests/integracion/batching.test.ts`.
+  - CA-1: 500 `login` en un arreglo.
+  - CA-2: un arreglo de una operación.
+  - CA-3: `[]`.
+
+  Los tres reciben 400 con el mensaje propio, como objeto y sin `data`.
+  - CA-4: un objeto con una operación sigue respondiendo 200.
+  - CA-5: el rechazo trae solo `extensions.code`, sin `stacktrace` ni `BadRequestError`.
+
+  En el rojo fallaban CA-1 a CA-3, porque llegaba «Solicitud inválida.».
+
+- **Qué cambiaríamos en un proyecto real** — Si un cliente necesitara lotes, por ejemplo Apollo Client con `BatchHttpLink`, los permitiríamos con un máximo chico (5 operaciones) y contaríamos cada operación del lote en el rate limiting, no cada petición HTTP. Además:
+  - Sumaríamos a `check:security` un control que falle si `allowBatchedHttpRequests` pasa a `true`.
+  - Mediríamos en los logs cuántos lotes se rechazan, porque un pico suele indicar un intento de fuerza bruta.
 
 ## Falla 30
 
