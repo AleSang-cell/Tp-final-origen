@@ -34,3 +34,19 @@ describe('crearPedido: inyección y mensajes', () => {
     expect(resultado.errors?.[0]?.message).not.toContain('<script>');
   });
 });
+
+describe('pedidos: filtros', () => {
+  it('CA-20 (f1-cola-barra): el filtro de mesa no permite inyección', async () => {
+    const antes = await db.query('SELECT id FROM pedidos');
+
+    const resultado = await ejecutar(
+      'query Cola($mesaId: Int) { pedidos(mesaId: $mesaId) { id } }',
+      { mesaId: '4 OR 1=1' },
+      { como: 'barista' }
+    );
+
+    expect(codigoDeError(resultado)).toBe('BAD_USER_INPUT');
+    const despues = await db.query('SELECT id FROM pedidos');
+    expect(despues.rows).toHaveLength(antes.rows.length);
+  });
+});
