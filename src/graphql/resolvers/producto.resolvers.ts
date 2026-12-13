@@ -1,13 +1,21 @@
 import { NOTAS_ORIGEN, calcularPrecio } from '../../catalogo';
 import * as catalogo from '../../services/catalogo.service';
-import type { ProductoResolvers, QueryResolvers } from '../generado';
+import type { Producto as FilaProducto, ProductoConPrecio } from '../../tipos';
+import { requiereRol } from '../autorizacion';
+import { errorEntrada, noEncontrado } from '../errores';
+import type { MutationResolvers, ProductoResolvers, QueryResolvers } from '../generado';
 import { validar } from '../validar';
-import { esquemaIdProducto, esquemaProductos } from '../validaciones/catalogo';
+import {
+  esquemaIdProducto,
+  esquemaProducto,
+  esquemaProductos,
+  MENSAJES_PRODUCTO,
+} from '../validaciones/catalogo';
 import type { ResolversDeDominio } from './tipos';
 
 /**
  * Resolvers del dominio "producto".
- * Dueño: Gian (Fase 2). Specs: openspec/changes/f2-catalogo y f2-precio
+ * Dueño: Gian (Fase 2). Specs: openspec/changes/f2-catalogo, f2-precio y f2-panel
  *
  * Los resolvers validan la entrada y llaman a catalogo.service: no tienen SQL.
  * El padre de cada campo de Producto es la fila de la tabla productos
@@ -39,4 +47,52 @@ const Producto: Pick<ProductoResolvers, 'precio' | 'tamanio' | 'gramosCafe' | 'v
     padre.variedad ? { nombre: padre.variedad, descripcion: NOTAS_ORIGEN[padre.variedad] } : null,
 };
 
-export const resolversProducto: ResolversDeDominio = { Query, Producto };
+/** Una fila recién guardada, con el precio que espera el mapper ProductoModelo. */
+function conPrecio(fila: FilaProducto): ProductoConPrecio {
+  return { ...fila, precio: calcularPrecio(fila) };
+}
+
+/** Guarda y convierte el error de nombre único de la base (23505) en un error de entrada. */
+async function sinNombreRepetido<T>(guardar: () => Promise<T>): Promise<T> {
+  try {
+    return await guardar();
+  } catch (error) {
+    if ((error as { code?: string }).code === '23505') throw errorEntrada(MENSAJES_PRODUCTO.REPETIDO);
+    throw error;
+  }
+}
+
+/**
+ * ABM del panel (f2-panel): solo ADMIN. Cada mutación controla el rol PRIMERO,
+ * después valida la entrada y recién ahí llama a catalogo.service.
+ */
+const Mutation: Pick<MutationResolvers, 'crearProducto' | 'actualizarProducto' | 'eliminarProducto'> = {
+  crearProducto: async (_padre, args, ctx) => {
+    requiereRol(ctx, 'admin');
+    const datos = validar(esquemaProducto, args.input);
+    return conPrecio(await sinNombreRepetido(() => catalogo.crear(datos)));
+  },
+
+  /** Recibe el formulario completo. No reactiva un producto dado de baja. */
+  actualizarProducto: async (_padre, args, ctx) => {
+    requiereRol(ctx, 'admin');
+    const { id } = validar(esquemaIdProducto, args);
+    const datos = validar(esquemaProducto, args.input);
+
+    if (!(await catalogo.obtenerActivo(id))) throw noEncontrado(MENSAJES_PRODUCTO.NO_EXISTE);
+    const actualizado = await sinNombreRepetido(() => catalogo.actualizar(id, { ...datos, activo: true }));
+    if (!actualizado) throw noEncontrado(MENSAJES_PRODUCTO.NO_EXISTE);
+    return conPrecio(actualizado);
+  },
+
+  /** Baja lógica (activo = false): los pedidos viejos conservan el producto. */
+  eliminarProducto: async (_padre, args, ctx) => {
+    requiereRol(ctx, 'admin');
+    const { id } = validar(esquemaIdProducto, args);
+    const eliminado = await catalogo.eliminar(id);
+    if (!eliminado) throw noEncontrado(MENSAJES_PRODUCTO.NO_EXISTE);
+    return conPrecio(eliminado);
+  },
+};
+
+export const resolversProducto: ResolversDeDominio = { Query, Mutation, Producto };

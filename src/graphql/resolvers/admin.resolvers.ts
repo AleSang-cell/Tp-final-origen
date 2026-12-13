@@ -10,14 +10,14 @@ import type { ResolversDeDominio } from './tipos';
 
 /**
  * Resolvers de administración: solo para el rol ADMIN.
- * Dueño: Gian (Fase 2). Spec: openspec/changes/f2-admin
+ * Dueño: Gian (Fase 2). Specs: openspec/changes/f2-admin y f2-panel (resumenVentas)
  *
  * Cada resolver controla el rol PRIMERO (requiereRol), después valida la
  * entrada y recién ahí llama al service. Los campos de Usuario los resuelve
  * usuario.resolvers.ts.
  */
 
-const Query: Pick<QueryResolvers, 'usuarios' | 'reportePorOrigen'> = {
+const Query: Pick<QueryResolvers, 'usuarios' | 'reportePorOrigen' | 'resumenVentas'> = {
   usuarios: async (_padre, _args, ctx) => {
     requiereRol(ctx, 'admin');
     const lista = await usuarios.listar();
@@ -34,6 +34,12 @@ const Query: Pick<QueryResolvers, 'usuarios' | 'reportePorOrigen'> = {
       unidades: Number(fila.unidades),
       facturado: Number(fila.facturado),
     }));
+  },
+
+  /** Indicadores del panel (f2-panel). Los pedidos cancelados no cuentan. */
+  resumenVentas: (_padre, _args, ctx) => {
+    requiereRol(ctx, 'admin');
+    return reportes.resumenVentas();
   },
 };
 

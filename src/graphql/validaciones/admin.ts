@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * Validación de la entrada de administración.
- * Dueño: Gian (Fase 2). Spec: openspec/changes/f2-admin
+ * Dueño: Gian (Fase 2). Specs: openspec/changes/f2-admin y f2-panel
  */
 
 export const MENSAJES_ADMIN = {
@@ -10,6 +10,7 @@ export const MENSAJES_ADMIN = {
   FECHA: 'Las fechas deben tener el formato AAAA-MM-DD.',
   RANGO: 'La fecha desde no puede ser posterior a hasta.',
   HOST: 'Servidor no permitido.',
+  CONTRASENA: 'La contraseña debe tener entre 12 y 128 caracteres.',
 } as const;
 
 const UN_DIA_MS = 24 * 60 * 60 * 1000;
@@ -54,4 +55,15 @@ export const esquemaCambiarRol = z.object({
 /** La lista blanca la controla conexion.service; acá solo se acota el largo. */
 export const esquemaProbarConexion = z.object({
   host: z.string(MENSAJES_ADMIN.HOST).max(253, MENSAJES_ADMIN.HOST),
+});
+
+/**
+ * Contraseña nueva del panel (f2-panel). No se recorta: los espacios cuentan.
+ * En el TP4 no tenía largo mínimo; 128 es el mismo máximo que el login.
+ */
+export const esquemaCambiarContrasena = z.object({
+  nueva: z
+    .string(MENSAJES_ADMIN.CONTRASENA)
+    .min(12, MENSAJES_ADMIN.CONTRASENA)
+    .max(128, MENSAJES_ADMIN.CONTRASENA),
 });
