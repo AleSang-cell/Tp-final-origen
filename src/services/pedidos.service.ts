@@ -1,9 +1,10 @@
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
-import { errorEntrada } from '../graphql/errores';
+import { errorEntrada, noEncontrado } from '../graphql/errores';
 import { VALORES_INTERNOS } from '../graphql/resolvers/enums';
 import { MENSAJES_PEDIDOS } from '../graphql/validaciones/pedidos';
 import * as mesas from './mesas.service';
+import { transicionValida, type EstadoPedido } from './transiciones';
 import type {
   ErrorHttp,
   Pedido,
@@ -224,4 +225,56 @@ export async function productoDeItem(productoId: number): Promise<ProductoConPre
 export async function obtenerParaSeguimiento(id: number): Promise<Pedido | null> {
   const { rows } = await db.query<Pedido>('SELECT * FROM pedidos WHERE id = $1', [id]);
   return rows[0] ?? null;
+}
+
+// --- Cola de la barra (spec f1-cola-barra) ----------------------------------
+
+export interface FiltrosCola {
+  /** Valor interno del estado, como se guarda en la base. */
+  estado: string | null;
+  /** Número de mesa. */
+  mesaId: number | null;
+  limite: number;
+}
+
+/** Pedidos del más antiguo al más nuevo. Un filtro en null no filtra. */
+export async function listarCola({ estado, mesaId, limite }: FiltrosCola): Promise<Pedido[]> {
+  const mesa = mesaId === null ? null : await mesas.obtenerPorNumero(mesaId);
+  if (mesaId !== null && !mesa) return [];
+
+  const { rows } = await db.query<Pedido>(
+    `SELECT *
+       FROM pedidos
+      WHERE ($1::text IS NULL OR estado = $1)
+        AND ($2::int IS NULL OR mesa_id = $2)
+      ORDER BY creado_en, id
+      LIMIT $3`,
+    [estado, mesa?.id ?? null, limite]
+  );
+  return rows;
+}
+
+/** Nombre del esquema de un estado guardado en la base. */
+function estadoDelEsquema(interno: string): EstadoPedido {
+  const nombres = Object.keys(VALORES_INTERNOS.EstadoPedido) as EstadoPedido[];
+  const nombre = nombres.find((n) => VALORES_INTERNOS.EstadoPedido[n] === interno);
+  if (!nombre) throw new Error('Estado de pedido desconocido en la base');
+  return nombre;
+}
+
+/** Cambia el estado solo si la transición es válida desde el estado actual. */
+export async function cambiarEstadoValidando(id: number, nuevo: string): Promise<Pedido> {
+  const actual = await obtenerParaSeguimiento(id);
+  if (!actual) throw noEncontrado(MENSAJES_PEDIDOS.NO_EXISTE);
+  if (!transicionValida(estadoDelEsquema(actual.estado), estadoDelEsquema(nuevo))) {
+    throw errorEntrada(MENSAJES_PEDIDOS.TRANSICION);
+  }
+
+  // El estado actual va en el WHERE: si otra persona lo cambió, no se pisa.
+  const { rows } = await db.query<Pedido>(
+    'UPDATE pedidos SET estado = $1 WHERE id = $2 AND estado = $3 RETURNING *',
+    [nuevo, id, actual.estado]
+  );
+  if (!rows[0]) throw errorEntrada(MENSAJES_PEDIDOS.TRANSICION);
+  return rows[0];
 }
