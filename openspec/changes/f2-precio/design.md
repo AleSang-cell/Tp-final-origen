@@ -18,10 +18,12 @@
 
 | Archivo | Nivel | Criterios |
 | --- | --- | --- |
-| `tests/unit/precio.test.ts` | unitario, sobre `calcularPrecio()` | CA-1, CA-2, CA-3 y CA-5 |
+| `tests/unit/precio.test.ts` | unitario, sobre `calcularPrecio()` y el resolver `Producto.precio` con filas armadas en el test | CA-1, CA-2, CA-3, CA-5 y CA-6 |
 | `tests/resolvers/productos-precio.test.ts` | resolvers (`ejecutar`) | CA-1, CA-4 y CA-6 |
 
 CA-6 cambia el precio en la base y la restaura al terminar.
+
+El resolver también se prueba de forma unitaria porque `catalogo.service` ya agrega `precio` a cada fila: por `ejecutar` el campo sale bien aunque `Producto.precio` no exista. Solo con una fila sin `precio` (como las de los loaders de pedidos), con `NUMERIC` como texto o con un `precio` viejo, el test muestra que el valor sale de `calcularPrecio()`.
 
 ## Risks / Trade-offs
 
