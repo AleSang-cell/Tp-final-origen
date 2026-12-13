@@ -4,15 +4,15 @@ Orden: spec aprobada por Naza y mergeada → rama `feat/f3-csrf` desde `main` ac
 
 ## 1. Tests en rojo
 
-- [ ] 1.1 `tests/integracion/csrf.test.ts`: CA-1 a CA-10 por HTTP contra la app, con las cabeceras de cada caso armadas a mano. Verificar que `npm exec -- vitest run tests/integracion/csrf.test.ts` falla en CA-8 y CA-9, porque hoy un `Origin` ajeno se acepta. Anotar en el PR que CA-1 a CA-7 y CA-10 ya pasan por el valor por defecto de Apollo y que el test los fija como regresión.
-- [ ] 1.2 Commit `test: csrf en graphql (rojo)` con el trailer `Co-Authored-By`.
+- [x] 1.1 `tests/integracion/csrf.test.ts`: CA-1 a CA-10 por HTTP contra la app, con las cabeceras de cada caso armadas a mano. Verificar que `npm exec -- vitest run tests/integracion/csrf.test.ts` falla en CA-8 y CA-9, porque hoy un `Origin` ajeno se acepta. Anotar en el PR que CA-1 a CA-7 y CA-10 ya pasan por el valor por defecto de Apollo y que el test los fija como regresión.
+- [x] 1.2 Commit `test: csrf en graphql (rojo)` con el trailer `Co-Authored-By`.
 
 ## 2. Implementación en verde
 
-- [ ] 2.1 `src/middleware/csrf.ts`: exportar `origenPermitido` sin cambiar su lógica. Verificar que el test CSRF de `tests/legacy/seguridad/seguridad.test.ts` sigue en verde con `npm run test:seguridad`.
-- [ ] 2.2 `src/graphql/seguridad.ts`: `verificarOrigenGraphQL`, que responde 403 con el error `FORBIDDEN` y el mensaje fijo. Verificar CA-8 y CA-9 en verde después de la tarea 2.3.
-- [ ] 2.3 `src/graphql/servidor.ts`: `csrfPrevention: true` en `crearServidorApollo()` y `verificarOrigenGraphQL` antes de `express.json()` en `montarGraphQL()`. Verificar CA-1 a CA-10 en verde con `npm exec -- vitest run tests/integracion/csrf.test.ts`.
-- [ ] 2.4 Commit `feat: csrf en graphql (verde)` sin cambios en `tests/`.
+- [x] 2.1 `src/middleware/csrf.ts`: exportar `origenPermitido` sin cambiar su lógica. Verificar que el test CSRF de `tests/legacy/seguridad/seguridad.test.ts` sigue en verde con `npm run test:seguridad`.
+- [x] 2.2 `src/graphql/seguridad.ts`: `verificarOrigenGraphQL`, que responde 403 con el error `FORBIDDEN` y el mensaje fijo. Verificar CA-8 y CA-9 en verde después de la tarea 2.3.
+- [x] 2.3 `src/graphql/servidor.ts`: `csrfPrevention: true` en `crearServidorApollo()` y `verificarOrigenGraphQL` antes de `express.json()` en `montarGraphQL()`. Verificar CA-1 a CA-10 en verde con `npm exec -- vitest run tests/integracion/csrf.test.ts`.
+- [x] 2.4 Commit `feat: csrf en graphql (verde)` sin cambios en `tests/`.
 
 ## 3. Verificación
 

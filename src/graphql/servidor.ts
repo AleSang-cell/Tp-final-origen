@@ -7,7 +7,7 @@ import { expressMiddleware } from '@apollo/server/express4';
 import config from '../config';
 import { crearContexto, type Contexto } from './contexto';
 import { resolvers } from './resolvers';
-import { formatError } from './seguridad';
+import { formatError, verificarOrigenGraphQL } from './seguridad';
 
 /** Tipo de resolvers que acepta Apollo (sin depender de @graphql-tools directo). */
 type ResolversApollo = NonNullable<ApolloServerOptionsWithTypeDefs<Contexto>['resolvers']>;
@@ -40,6 +40,9 @@ export function crearServidorApollo(): ApolloServer<Contexto> {
     includeStacktraceInErrorResponses: false,
     // Mensajes fijos en castellano y sin detalle interno (spec f3-errores).
     formatError,
+    // Rechaza las peticiones «simples» que un navegador manda sin preflight
+    // (falla 8 del TP4). Explícito para no depender del valor por defecto.
+    csrfPrevention: true,
   });
 }
 
@@ -56,6 +59,8 @@ export function montarGraphQL(app: Express): ApolloServer<Contexto> {
 
   app.use(
     '/graphql',
+    // Si viene Origin, tiene que ser el propio sitio (spec f3-csrf).
+    verificarOrigenGraphQL,
     // Límite por defecto de express.json: 100 KB. Alejo lo fija explícito (falla 32).
     express.json(),
     expressMiddleware(servidor, { context: crearContexto })
