@@ -56,7 +56,7 @@ function tokenEnviado(req: Request): string | null {
 }
 
 /** Si viene la cabecera Origin, tiene que ser el propio sitio. */
-function origenPermitido(req: Request): boolean {
+export function origenPermitido(req: Request): boolean {
   const origen = req.get('origin');
   if (!origen) return true;
   try {

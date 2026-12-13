@@ -1,13 +1,15 @@
 import type { ApolloServerOptions } from '@apollo/server';
 import { ApolloServerErrorCode, unwrapResolverError } from '@apollo/server/errors';
+import type { NextFunction, Request, Response } from 'express';
 import type { GraphQLFormattedError } from 'graphql';
 
+import { origenPermitido } from '../middleware/csrf';
 import type { Contexto } from './contexto';
 import { CODIGOS } from './errores';
 
 /**
  * Límites de seguridad de la API GraphQL.
- * Dueño: Alejo (Fase 3). Spec: openspec/changes/f3-errores
+ * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores y f3-csrf
  */
 
 // --- formatError -------------------------------------------------------------
@@ -19,6 +21,7 @@ export const MENSAJES_ERROR = {
   OPERACION_INVALIDA: 'La operación no es válida para el esquema.',
   SOLICITUD_INVALIDA: 'Solicitud inválida.',
   ERROR_INTERNO: 'Error interno del servidor.',
+  ORIGEN_NO_PERMITIDO: 'Origen no permitido.',
 } as const;
 
 /** Los cinco códigos del contrato (errores.ts): su mensaje llega sin cambios. */
@@ -82,3 +85,25 @@ export const formatError: FormatError = (formateado, error) => {
     ApolloServerErrorCode.INTERNAL_SERVER_ERROR
   );
 };
+
+// --- CSRF: control de Origin -------------------------------------------------
+
+/**
+ * Capa extra anti-CSRF del TP4, ahora también en /graphql: si la petición trae
+ * Origin, tiene que ser el propio sitio. Va antes de express.json(), así una
+ * petición rechazada ni se parsea. El mensaje es fijo: no repite el Origin.
+ */
+export function verificarOrigenGraphQL(req: Request, res: Response, next: NextFunction): void {
+  if (origenPermitido(req)) {
+    next();
+    return;
+  }
+  res.status(403).json({
+    errors: [
+      {
+        message: MENSAJES_ERROR.ORIGEN_NO_PERMITIDO,
+        extensions: { code: CODIGOS.PROHIBIDO },
+      },
+    ],
+  });
+}
