@@ -11,7 +11,6 @@ import type {
   PedidoConItems,
   PedidoItem,
   Producto,
-  ProductoConPrecio,
 } from '../tipos';
 
 /** Un renglón del pedido, tal como llega en el cuerpo de la petición. */
@@ -200,25 +199,6 @@ export async function crearDesdeGraphQL({ mesaId, cliente, items }: PedidoGraphQ
   } finally {
     conexion.release();
   }
-}
-
-/** Renglones de un pedido, en el orden en que se cargaron. */
-export async function listarItems(pedidoId: number): Promise<PedidoItem[]> {
-  const { rows } = await db.query<PedidoItem>(
-    `SELECT pi.*, pr.nombre AS producto_nombre
-       FROM pedido_items pi
-       JOIN productos pr ON pr.id = pi.producto_id
-      WHERE pi.pedido_id = $1
-      ORDER BY pi.id`,
-    [pedidoId]
-  );
-  return rows;
-}
-
-/** Producto de un renglón, aunque después se haya dado de baja. */
-export async function productoDeItem(productoId: number): Promise<ProductoConPrecio> {
-  const producto = await buscarProducto(productoId);
-  return { ...producto, precio: calcularPrecio(producto) };
 }
 
 /** Fila de un pedido para seguirlo por id (spec f1-pedidos-seguir), o null. */

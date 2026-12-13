@@ -1,16 +1,20 @@
+import DataLoader from 'dataloader';
+
+import * as lotes from '../services/lotes.service';
+
 /**
- * DataLoaders de la API GraphQL.
+ * DataLoaders de la petición.
+ * Dueño: Kloster (Fase 1). Spec: openspec/changes/f1-sin-n-mas-1
  *
- * Se crean de nuevo en cada petición (ver contexto.ts): la caché de un
- * DataLoader nunca se comparte entre usuarios ni entre peticiones.
- *
- * Por ahora no hay loaders. Kloster los agrega en la Fase 1 (productoPorId,
- * mesaPorId, itemsPorPedido, pedidosPorMesa) para resolver el N+1.
+ * Se crean por petición (contexto.ts): la caché no se comparte entre usuarios.
  */
-
-// Vacío hasta la Fase 1: se reemplaza por una interfaz con un campo por loader.
-export type Loaders = Record<string, never>;
-
-export function crearLoaders(): Loaders {
-  return {};
+export function crearLoaders() {
+  return {
+    itemsPorPedido: new DataLoader(lotes.itemsPorPedidos),
+    productoPorId: new DataLoader(lotes.productosPorIds),
+    mesaPorId: new DataLoader(lotes.mesasPorIds),
+    pedidosPorMesa: new DataLoader(lotes.pedidosPorMesas),
+  };
 }
+
+export type Loaders = ReturnType<typeof crearLoaders>;

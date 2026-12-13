@@ -8,9 +8,3 @@ export async function obtenerPorNumero(numero: number): Promise<MesaModelo | nul
   ]);
   return rows[0] ?? null;
 }
-
-/** Mesa por su id de fila (pedidos.mesa_id). */
-export async function obtenerPorId(id: number): Promise<MesaModelo | null> {
-  const { rows } = await db.query<MesaModelo>('SELECT id, numero FROM mesas WHERE id = $1', [id]);
-  return rows[0] ?? null;
-}

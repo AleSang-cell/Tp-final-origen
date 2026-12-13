@@ -33,6 +33,6 @@
 
 ## Risks / Trade-offs
 
-- **`= ANY($1)` en pg-mem** puede no estar soportado. Alternativa: `IN ($1, $2, …)` generando solo los marcadores, nunca interpolando valores.
+- **`= ANY($1)` en pg-mem** devuelve vacío sobre columnas indexadas. Se usa `(col = ANY($1::int[])) IS TRUE`, que es SQL válido en ambos; en PostgreSQL real esa forma no usa el índice, aceptable con este volumen. No se arman listas `IN (...)` porque `check:security` prohíbe `${...}` en SQL.
 - `pedidosPorMesa` trae todos los pedidos de la mesa y recorta en memoria: con mucho historial conviene paginar en SQL.
 - El «4 o menos» supone que la sesión no consulta la base; si lo hiciera, el test lo mostraría y habría que corregir esta spec antes que el test.
