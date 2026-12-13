@@ -50,5 +50,18 @@ CREATE TABLE IF NOT EXISTS comentarios (
     creado_en    TIMESTAMPTZ DEFAULT now()
 );
 
+-- Mesas del salón (TP final, funcionalidad 4). pedidos.mesa (texto) se conserva
+-- mientras exista la API REST.
+CREATE TABLE IF NOT EXISTS mesas (
+    id     SERIAL PRIMARY KEY,
+    numero INTEGER NOT NULL UNIQUE
+);
+
+INSERT INTO mesas (numero)
+VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10), (11), (12)
+ON CONFLICT (numero) DO NOTHING;
+
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mesa_id INTEGER REFERENCES mesas(id);
+
 CREATE INDEX IF NOT EXISTS idx_pedidos_mesa ON pedidos(mesa);
 CREATE INDEX IF NOT EXISTS idx_items_pedido ON pedido_items(pedido_id);

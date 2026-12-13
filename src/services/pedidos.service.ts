@@ -1,6 +1,17 @@
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
-import type { ErrorHttp, Pedido, PedidoConItems, PedidoItem, Producto } from '../tipos';
+import { errorEntrada } from '../graphql/errores';
+import { VALORES_INTERNOS } from '../graphql/resolvers/enums';
+import { MENSAJES_PEDIDOS } from '../graphql/validaciones/pedidos';
+import * as mesas from './mesas.service';
+import type {
+  ErrorHttp,
+  Pedido,
+  PedidoConItems,
+  PedidoItem,
+  Producto,
+  ProductoConPrecio,
+} from '../tipos';
 
 /** Un renglón del pedido, tal como llega en el cuerpo de la petición. */
 export interface ItemPedido {
@@ -132,4 +143,79 @@ export async function cambiarEstado(id: Id, estado: string): Promise<Pedido | nu
     [estado, id]
   );
   return rows[0] || null;
+}
+
+// --- API GraphQL (spec f1-pedidos-crear) ------------------------------------
+// crear() y el resto de las funciones de arriba las sigue usando REST.
+
+/** Pedido ya validado por el resolver. */
+export interface PedidoGraphQL {
+  mesaId: number | null;
+  cliente: string | null;
+  items: ItemPedido[];
+}
+
+/**
+ * Crea un pedido todo o nada: primero comprueba la mesa y todos los productos,
+ * y recién después escribe, dentro de una transacción.
+ */
+export async function crearDesdeGraphQL({ mesaId, cliente, items }: PedidoGraphQL): Promise<Pedido> {
+  const mesa = mesaId === null ? null : await mesas.obtenerPorNumero(mesaId);
+  if (mesaId !== null && !mesa) throw errorEntrada(MENSAJES_PEDIDOS.MESA);
+
+  const filas: { productoId: number; cantidad: number; precioUnitario: number }[] = [];
+  for (const item of items) {
+    const producto = await buscarProducto(item.productoId);
+    if (!producto) throw errorEntrada(MENSAJES_PEDIDOS.PRODUCTO);
+    filas.push({
+      productoId: producto.id,
+      cantidad: item.cantidad,
+      precioUnitario: calcularPrecio(producto),
+    });
+  }
+  const total = filas.reduce((acc, f) => acc + f.precioUnitario * f.cantidad, 0);
+
+  const conexion = await db.pool.connect();
+  try {
+    await conexion.query('BEGIN');
+    const { rows } = await conexion.query<Pedido>(
+      `INSERT INTO pedidos (mesa_id, cliente, estado, total)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [mesa?.id ?? null, cliente, VALORES_INTERNOS.EstadoPedido.PENDIENTE, total]
+    );
+    for (const fila of filas) {
+      await conexion.query(
+        `INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario)
+         VALUES ($1, $2, $3, $4)`,
+        [rows[0].id, fila.productoId, fila.cantidad, fila.precioUnitario]
+      );
+    }
+    await conexion.query('COMMIT');
+    return rows[0];
+  } catch (error) {
+    await conexion.query('ROLLBACK');
+    throw error;
+  } finally {
+    conexion.release();
+  }
+}
+
+/** Renglones de un pedido, en el orden en que se cargaron. */
+export async function listarItems(pedidoId: number): Promise<PedidoItem[]> {
+  const { rows } = await db.query<PedidoItem>(
+    `SELECT pi.*, pr.nombre AS producto_nombre
+       FROM pedido_items pi
+       JOIN productos pr ON pr.id = pi.producto_id
+      WHERE pi.pedido_id = $1
+      ORDER BY pi.id`,
+    [pedidoId]
+  );
+  return rows;
+}
+
+/** Producto de un renglón, aunque después se haya dado de baja. */
+export async function productoDeItem(productoId: number): Promise<ProductoConPrecio> {
+  const producto = await buscarProducto(productoId);
+  return { ...producto, precio: calcularPrecio(producto) };
 }

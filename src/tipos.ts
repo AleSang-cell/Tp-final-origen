@@ -68,6 +68,8 @@ export interface Sesion {
 export interface Pedido {
   id: number;
   mesa: string | null;
+  /** Mesa del salón (GraphQL). null: para retirar en la barra. */
+  mesa_id?: number | null;
   cliente: string | null;
   estado: string;
   total: Numerico;
