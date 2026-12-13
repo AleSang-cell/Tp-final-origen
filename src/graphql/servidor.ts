@@ -8,7 +8,7 @@ import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/dis
 import config from '../config';
 import { crearContexto, type Contexto } from './contexto';
 import { resolvers } from './resolvers';
-import { formatError, verificarOrigenGraphQL } from './seguridad';
+import { formatError, rechazarLotes, verificarOrigenGraphQL } from './seguridad';
 
 /** Tipo de resolvers que acepta Apollo (sin depender de @graphql-tools directo). */
 type ResolversApollo = NonNullable<ApolloServerOptionsWithTypeDefs<Contexto>['resolvers']>;
@@ -47,6 +47,8 @@ export function crearServidorApollo(entorno: string = config.nodeEnv): ApolloSer
     // Rechaza las peticiones «simples» que un navegador manda sin preflight
     // (falla 8 del TP4). Explícito para no depender del valor por defecto.
     csrfPrevention: true,
+    // Falla 29: sin lotes de operaciones. Segunda capa, detrás de rechazarLotes.
+    allowBatchedHttpRequests: false,
     // Falla 25: en producción nadie descarga el esquema con __schema / __type.
     introspection: entorno !== 'production',
     // Sin Sandbox ni landing page en ningún entorno: GET /graphql nunca da HTML.
@@ -71,6 +73,8 @@ export function montarGraphQL(app: Express, entorno: string = config.nodeEnv): A
     verificarOrigenGraphQL,
     // Límite por defecto de express.json: 100 KB. Alejo lo fija explícito (falla 32).
     express.json(),
+    // Una sola operación por petición: un arreglo se rechaza (falla 29).
+    rechazarLotes,
     expressMiddleware(servidor, { context: crearContexto })
   );
 

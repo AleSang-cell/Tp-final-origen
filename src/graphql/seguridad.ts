@@ -22,6 +22,7 @@ export const MENSAJES_ERROR = {
   SOLICITUD_INVALIDA: 'Solicitud inválida.',
   ERROR_INTERNO: 'Error interno del servidor.',
   ORIGEN_NO_PERMITIDO: 'Origen no permitido.',
+  UNA_OPERACION_POR_PETICION: 'Se permite una sola operación por petición.',
 } as const;
 
 /** Los cinco códigos del contrato (errores.ts): su mensaje llega sin cambios. */
@@ -106,4 +107,35 @@ export function verificarOrigenGraphQL(req: Request, res: Response, next: NextFu
       },
     ],
   });
+}
+
+// --- Respuestas de error desde Express ---------------------------------------
+
+/**
+ * Responde un error con el formato GraphQL que lee el cliente, desde un
+ * middleware de Express (antes de Apollo, así que no pasa por formatError):
+ * un único error, con mensaje fijo y solo extensions.code.
+ */
+export function responderErrorGraphQL(res: Response, status: number, mensaje: string, codigo: string): void {
+  res.status(status).json({ errors: [{ message: mensaje, extensions: { code: codigo } }] });
+}
+
+// --- Falla 29: batching ------------------------------------------------------
+
+/**
+ * Una sola operación por petición: un cuerpo JSON que sea un arreglo se
+ * rechaza antes de llegar a Apollo, sin ejecutar ninguna operación. Va después
+ * de express.json(), porque necesita el cuerpo ya parseado.
+ */
+export function rechazarLotes(req: Request, res: Response, next: NextFunction): void {
+  if (Array.isArray(req.body)) {
+    responderErrorGraphQL(
+      res,
+      400,
+      MENSAJES_ERROR.UNA_OPERACION_POR_PETICION,
+      ApolloServerErrorCode.BAD_REQUEST
+    );
+    return;
+  }
+  next();
 }
