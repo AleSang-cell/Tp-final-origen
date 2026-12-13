@@ -99,14 +99,7 @@ export function verificarOrigenGraphQL(req: Request, res: Response, next: NextFu
     next();
     return;
   }
-  res.status(403).json({
-    errors: [
-      {
-        message: MENSAJES_ERROR.ORIGEN_NO_PERMITIDO,
-        extensions: { code: CODIGOS.PROHIBIDO },
-      },
-    ],
-  });
+  responderErrorGraphQL(res, 403, MENSAJES_ERROR.ORIGEN_NO_PERMITIDO, CODIGOS.PROHIBIDO);
 }
 
 // --- Respuestas de error desde Express ---------------------------------------
