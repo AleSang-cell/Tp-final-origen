@@ -9,6 +9,16 @@ El panel del TP4 carga pedidos al recuperar la sesión y permite gestionar el ne
 Extracto del SDL vigente. La presencia de un campo requiere además un resolver integrado para conectar su pantalla.
 
 ```graphql
+input ProductoInput {
+  tipo: TipoProducto!
+  nombre: String!
+  origen: String
+  tamanio: String
+  gramosCafe: Int
+  precioBase: Int!
+  precioPorGramo: Int
+  descripcion: String
+}
 type Query {
   yo: Usuario
   pedidos(mesaId: Int, estado: EstadoPedido, limite: Int): [Pedido!]!
@@ -30,7 +40,9 @@ type Mutation {
 }
 ```
 
-Gian especifica en `f2-imagenes` el par `GET /api/csrf-token` y `POST /api/admin/imagenes` con cookie, cabecera `x-csrf-token` y JSON `{ nombre, contenidoBase64 }`. El éxito es HTTP 200 con `{ url, bytes }` y el fallo lleva `{ error }`.
+El PR #22 integró el par `GET /api/csrf-token` y `POST /api/admin/imagenes` con cookie, cabecera `x-csrf-token` y JSON `{ nombre, contenidoBase64 }`. El éxito es HTTP 200 con `{ url, bytes }` y el fallo lleva `{ error }`.
+
+Gian confirmó el ABM, el cambio de contraseña y el resumen de ventas para ADMIN en #26. En `ProductoInput`, el SDL exige `tipo`, `nombre` y `precioBase`. El validador aplica además las reglas por tipo del producto. El ID de edición viaja en una variable separada.
 
 ## ADDED Requirements
 
@@ -42,13 +54,13 @@ El panel SHALL recuperar la sesión al iniciar, respetar la vista seleccionada y
 
 - **GIVEN** Dada `/admin.html?vista=pedidos` y una cookie de ADMIN.
 - **WHEN** Cuando se recarga la página.
-- **THEN** Entonces `yo` recupera `usuario` y `rol`. Se ve Pedidos sin otro login y se carga el listado una vez. Una vista ajena a la lista permitida cae en la vista inicial.
+- **THEN** Entonces `yo` recupera `id`, `usuario` y `rol` mediante la cookie `sid`. Se ve Pedidos sin otro login y se inicia una sola carga del listado. Una vista ajena a la lista permitida cae en la vista inicial.
 
 #### Scenario: CA-2 · Inicia y cierra sesión
 
 - **GIVEN** Dado `yo: null` o una sesión vencida.
 - **WHEN** Cuando se ingresa con credenciales válidas y luego se cierra sesión.
-- **THEN** Entonces el panel solo pide datos protegidos después del ingreso. `logout` retira del DOM los datos privados. `UNAUTHENTICATED` vuelve al ingreso y `TOO_MANY_REQUESTS` informa el error sin reintentar.
+- **THEN** Entonces `login` envía `usuario` y `contrasena` en variables. El panel solo pide datos protegidos tras verificar el rol. `logout` retira del DOM los datos privados. `UNAUTHENTICATED` vuelve al ingreso y `TOO_MANY_REQUESTS` informa el error sin reintentar.
 
 #### Scenario: CA-3 · Muestra la lista sin pedir ítems
 
@@ -81,24 +93,24 @@ El panel MUST usar operaciones nombradas y variables para usuarios, reportes y c
 #### Scenario: CA-7 · Consulta ventas por origen
 
 - **GIVEN** Dado el reporte sin fechas o con rango válido.
-- **WHEN** Cuando se consulta `reportePorOrigen`.
-- **THEN** Entonces se muestran origen, unidades y facturado. El selector de origen filtra las filas recibidas. Un error de fechas no se presenta como ventas nulas.
+- **WHEN** Cuando se consulta `reportePorOrigen` con fechas opcionales `AAAA-MM-DD`.
+- **THEN** Entonces se muestran `origen`, `unidades` y `facturado` de café, sin pastelería ni pedidos cancelados. `hasta` incluye el día completo. El selector de origen filtra las filas recibidas. Ante `BAD_USER_INPUT` se muestra el mensaje en lugar de ventas nulas.
 
 #### Scenario: CA-8 · Informa conectividad y retira diagnóstico
 
 - **GIVEN** Dado el formulario de conexión.
-- **WHEN** Cuando se envía el host como variable.
+- **WHEN** Cuando se envía por variable un host permitido (`proveedor.origen.com`, `localhost` o `127.0.0.1`) o uno fuera de la lista.
 - **THEN** Entonces se diferencia `true` de `false` y de `BAD_USER_INPUT`. Se muestra texto sin salida de consola. El botón y la petición de diagnóstico desaparecen.
 
 ### Requirement: Imágenes
 
-El cliente compartido MUST gestionar la excepción REST con la sesión del mismo origen, token CSRF y el contrato de #12.
+El cliente compartido MUST gestionar la excepción REST de #22 con la sesión del mismo origen y un token CSRF de esa sesión.
 
 #### Scenario: CA-9 · Sube la imagen con el token de la sesión
 
 - **GIVEN** Dada una imagen PNG válida y una sesión ADMIN.
 - **WHEN** Cuando se confirma la subida.
-- **THEN** Entonces el cliente obtiene `token`, envía el nombre y Base64 sin prefijo de URL de datos, y muestra la URL de la respuesta y el tamaño en bytes. La imagen no se envía a GraphQL.
+- **THEN** Entonces `subirImagen` obtiene `token`, manda `x-csrf-token` y el JSON con `nombre` y `contenidoBase64` sin el prefijo de URL de datos. Muestra `url` y `bytes` del HTTP 200. La imagen no se envía a GraphQL.
 
 #### Scenario: CA-10 · Informa fallos de carga sin duplicarla
 
@@ -106,24 +118,36 @@ El cliente compartido MUST gestionar la excepción REST con la sesión del mismo
 - **WHEN** Cuando se procesa el error.
 - **THEN** Entonces sin token se detiene el POST. En los demás casos se muestra `error` como texto, se solicita ingreso si expiró la sesión y no se anuncia éxito ni se repite la subida.
 
-### Requirement: Funciones sujetas a la decisión de f2-panel
+### Requirement: Productos, contraseña y resumen de ventas
 
-Si el grupo ratifica las operaciones de `f2-panel`, el panel SHALL conservar gestión de productos, contraseña e indicadores. La condición se verifica con Gian antes de iniciar este bloque.
+El panel SHALL ofrecer a ADMIN las cinco operaciones confirmadas por Gian en #26. Para los demás roles MUST ocultar los controles y omitir las solicitudes administrativas.
 
 #### Scenario: CA-11 · Guarda y da de baja productos
 
-- **GIVEN** Dadas las operaciones de catálogo ratificadas y una sesión ADMIN.
-- **WHEN** Cuando se crea, actualiza por ID con el formulario completo o confirma la baja.
-- **THEN** Entonces se envía `ProductoInput` en alta y edición, se refresca la tabla tras el éxito y se conserva el formulario ante `BAD_USER_INPUT` o `NOT_FOUND`.
+- **GIVEN** Dada una sesión ADMIN y un formulario válido para café o pastelería.
+- **WHEN** Cuando se ejecuta `crearProducto(input)`, `actualizarProducto(id, input)` con el formulario completo o `eliminarProducto(id)` tras confirmar la baja.
+- **THEN** Entonces el alta y la edición envían `ProductoInput` y muestran el precio devuelto. Se actualiza la lista tras cada éxito y la baja lógica retira el producto. Ante `BAD_USER_INPUT` o `NOT_FOUND` se muestra el mensaje sin perder cambios ni simular un alta.
 
 #### Scenario: CA-12 · Cambia la contraseña de la sesión
 
-- **GIVEN** Dada `cambiarContrasena` ratificada.
-- **WHEN** Cuando se confirma una contraseña aceptada.
-- **THEN** Entonces se limpia el campo solo ante éxito, se conserva la sesión y nunca se registra ni se persiste el secreto.
+- **GIVEN** Dada una sesión ADMIN activa.
+- **WHEN** Cuando se envía `cambiarContrasena` con la variable `nueva` de 12 a 128 caracteres, incluidos los espacios.
+- **THEN** Entonces solo se limpia el campo si la operación devuelve `true`. La sesión sigue abierta. Se informa `BAD_USER_INPUT` al rechazar la entrada y nunca se registra ni se persiste la contraseña.
 
 #### Scenario: CA-13 · Comparte el resumen de ventas
 
-- **GIVEN** Dado `resumenVentas` ratificado.
+- **GIVEN** Dado un ADMIN con ventas o sin ellas.
 - **WHEN** Cuando se muestran resumen y reportes.
-- **THEN** Entonces ambos usan facturado, pedidos, ticket promedio, unidades por tipo y más vendido de la misma consulta. Un más vendido nulo se representa con un guion.
+- **THEN** Entonces ambas vistas comparten una consulta `resumenVentas` con `facturado`, `pedidos`, `ticketPromedio`, `masVendido { nombre tipo unidades }` y `unidadesPorTipo { tipo unidades }`. No se cuentan cancelados. Sin ventas se muestran ceros, un guion para `masVendido: null` y ninguna fila por tipo.
+
+#### Scenario: CA-14 · Respeta los campos del formulario según el tipo
+
+- **GIVEN** Dados los mismos controles usados para alta y edición.
+- **WHEN** Cuando se elige `EXPRESO`, `FILTRADO` o `PASTELERIA`.
+- **THEN** Entonces para café se envían `origen`, `tamanio` y `gramosCafe`. Para pastelería se omiten o van nulos aunque antes se haya elegido café. `precioBase` y, si se informa, `precioPorGramo` son enteros, incluido el cero. Nunca se envían `precio`, `variedad` ni nombres de columnas SQL como parte del input.
+
+#### Scenario: CA-15 · Evita perder valores al editar
+
+- **GIVEN** Dado un producto cuya consulta solo aporta el precio final y la descripción del origen.
+- **WHEN** Cuando se abre la edición.
+- **THEN** Entonces el formulario exige completar o confirmar expresamente los valores que la API no devuelve antes de guardar. No deduce `precioBase` del precio final ni reemplaza `precioPorGramo` o `descripcion` con valores por defecto silenciosos.

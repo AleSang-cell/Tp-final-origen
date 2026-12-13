@@ -6,9 +6,9 @@ El panel del TP4 carga pedidos al recuperar la sesión y permite gestionar el ne
 
 ## What Changes
 
-- Migrar por partes la sesión, el listado y los cambios de estado, usuarios, reportes y prueba de conexión. Retirar el diagnóstico.
+- Migrar primero sesión, usuarios, reporte por origen, prueba de conexión e imágenes. Retirar el diagnóstico. Conectar los pedidos cuando Kloster integre #9.
 - Concentrar en `graphql.js` la excepción REST de imágenes y su token CSRF.
-- Someter a confirmación de Gian y del grupo las operaciones de `f2-panel` antes de cambiar esos controles.
+- Incluir las cinco operaciones confirmadas por Gian en el [PR #26](https://github.com/AleSang-cell/Tp-final-origen/pull/26) para ADMIN. Tras su integración se conectarán `crearProducto`, `actualizarProducto`, `eliminarProducto`, `cambiarContrasena` y `resumenVentas`.
 
 ## Capabilities
 
@@ -22,4 +22,4 @@ Ninguna.
 
 ## Impact
 
-Naza modifica `src/public/admin.html`, `src/public/js/admin.js`, `src/public/js/graphql.js` y pruebas de `tests/unit/front/` tras la aprobación de Alejo. Requiere #14, sesión y administración de Gian (#12) y pedidos de Kloster (#9).
+Naza modifica `src/public/admin.html`, `src/public/js/admin.js`, `src/public/js/graphql.js` y las pruebas de `tests/unit/front/` tras la aprobación de Alejo y la integración de la spec. El cliente #14, la sesión #17, la administración #20 y la ruta de imágenes #22 ya están en `main`.
