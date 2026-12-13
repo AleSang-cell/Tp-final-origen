@@ -179,11 +179,54 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
 **Responsable** — Alejo.
 
-- Qué es — Pendiente.
-- Cómo se observó y evidencia — Pendiente.
-- Cómo se corrigió — Pendiente.
-- Test que la cubre — Pendiente.
-- Qué cambiaríamos en un proyecto real — Pendiente.
+- **Qué es** — Mensajes de error que filtran el esquema. Ante una operación mal escrita, graphql-js agrega una sugerencia como «Did you mean "cambiarRol"?». Aunque la introspección esté apagada (falla 25), un atacante puede reconstruir el esquema probando nombres parecidos y leyendo las sugerencias, incluidas las operaciones de administración. Hay siete vías: campo, argumento, valor de enum literal, campo de input literal, tipo de variable, valor de enum en variables y campo de input en variables.
+
+- **Cómo se observó y evidencia** — Con la app en `NODE_ENV=test PORT=3001 npm start`. El `formatError` de `f3-errores` ya reemplazaba estos mensajes por textos fijos y tapaba la falla. Para verla, se comentó temporalmente `formatError` en `crearServidorApollo()`. Fue una prueba local, revertida con `git checkout` y sin commitear.
+
+  Antes del fix, las dos operaciones sugieren el nombre correcto:
+
+  ```
+  $ curl -s -i -X POST http://localhost:3001/graphql -H 'Content-Type: application/json' \
+      -d '{"query":"mutation Rol { cambiarRo(usuarioId: \"1\", rol: ADMIN) { id } }"}'
+  HTTP/1.1 400 Bad Request
+  {"errors":[{"message":"Cannot query field \"cambiarRo\" on type \"Mutation\". Did you mean \"cambiarRol\"?", …,"extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}
+
+  $ curl -s -i -X POST http://localhost:3001/graphql -H 'Content-Type: application/json' \
+      -d '{"query":"query Cola($e: EstadoPedido) { pedidos(estado: $e) { id } }","variables":{"e":"PENDIENT"}}'
+  HTTP/1.1 200 OK
+  {"errors":[{"message":"Variable \"$e\" got invalid value \"PENDIENT\"; Value \"PENDIENT\" does not exist in \"EstadoPedido\" enum. Did you mean the enum value \"PENDIENTE\"?", …,"extensions":{"code":"BAD_USER_INPUT"}}]}
+  ```
+
+  La opción de Apollo `hideSchemaDetailsFromClientErrors` sola no alcanza. Activa el plugin interno `DisableSuggestions`, que limpia los mensajes solo en `validationDidStart`. Los errores de variables nacen después, al ejecutar, así que el segundo caso (y el de un campo de input en variables) seguiría sugiriendo. Así lo mostró la prueba a mano del design, y lo confirma el código de Apollo 4.13 (`plugin/disableSuggestions`).
+
+  Después del fix, de nuevo con `formatError` comentado, ya no sale ninguna sugerencia. Las saca solo el plugin propio:
+
+  ```
+  $ curl … -d '{"query":"mutation Rol { cambiarRo(usuarioId: \"1\", rol: ADMIN) { id } }"}'
+  HTTP/1.1 400 Bad Request
+  {"errors":[{"message":"Cannot query field \"cambiarRo\" on type \"Mutation\".", …,"extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}
+
+  $ curl … -d '{"query":"query Cola($e: EstadoPedido) { pedidos(estado: $e) { id } }","variables":{"e":"PENDIENT"}}'
+  HTTP/1.1 200 OK
+  {"errors":[{"message":"Variable \"$e\" got invalid value \"PENDIENT\"; Value \"PENDIENT\" does not exist in \"EstadoPedido\" enum.", …,"extensions":{"code":"BAD_USER_INPUT"}}]}
+  ```
+
+  Con el código completo, `formatError` además reemplaza los dos mensajes por «La operación no es válida para el esquema.» y «Las variables de la operación no son válidas.».
+
+- **Cómo se corrigió** — Con dos capas, en todos los entornos.
+  1. `pluginSinSugerencias` (`src/graphql/seguridad.ts`) es un `ApolloServerPlugin<Contexto>`. En `didEncounterErrors` recibe los errores de todas las etapas (validación, variables y ejecución), antes de `formatError`, y les quita la sugerencia con `quitarSugerencias`. Esa función reemplaza `/ ?Did you mean .+\?$/`, anclada al final para no tocar el resto del mensaje.
+  2. `hideSchemaDetailsFromClientErrors: true` en `crearServidorApollo()`. Es redundante con el plugin para las cinco vías de validación, pero es la opción documentada de Apollo.
+
+  La defensa no depende de `formatError`: si `f3-errores` cambia, las sugerencias siguen sin salir.
+
+- **Test que la cubre** —
+  - `tests/seguridad/falla-31-sugerencias.test.ts`: CA-1 a CA-7 cubren las siete vías con el servidor creado para `production`, y CA-8 repite el CA-1 en `development`. Cada uno verifica el `extensions.code` de cada error y que ningún `message` contenga «Did you mean» ni el nombre sugerido. Estos ocho ya pasaban en el rojo, porque los mensajes fijos de `f3-errores` tapaban las sugerencias.
+  - `tests/unit/quitar-sugerencias.test.ts`: CA-9 (una sugerencia), CA-10 (varias) y CA-11 (un mensaje sin sugerencia queda igual). Es el test que estaba en rojo: la función no existía.
+
+- **Qué cambiaríamos en un proyecto real** — Combinaríamos tres medidas:
+  - Mensajes fijos para los errores de validación, como hace `f3-errores`, en vez de depender de limpiar el texto de graphql-js. La expresión regular puede quedar atrás si una versión futura cambia la redacción.
+  - Persisted queries o una lista de operaciones permitidas. Así, en producción el servidor solo ejecuta las operaciones del cliente propio, y probar nombres no da ninguna pista.
+  - Al migrar a graphql 17, usar su opción nativa para desactivar sugerencias y revisar si el plugin sigue haciendo falta.
 
 ## Falla 32
 
