@@ -90,3 +90,52 @@ it('CA-2: Distingue menú vacío y fallo de carga', async () => {
   expect(el('#productos-grid').textContent).toContain('<b>BAD_USER_INPUT</b>');
   expect(el('#productos-grid b')).toBeNull();
 });
+
+const persona = { id: '7', usuario: 'Naza', rol: 'CLIENTE' };
+async function ingresar() {
+  campo('#usuario').value = 'Naza';
+  campo('#contrasena').value = ' clave privada ';
+  enviar('#form-login');
+  await esperar();
+}
+
+it('CA-7: Recupera y cierra la sesión', async () => {
+  localStorage.setItem('origen.carrito', '[{"id":"4","cantidad":2,"precio":300}]');
+  respuestas.set('Yo', () => ({ data: { yo: persona } }));
+  await abrir();
+  expect(operaciones('Yo')).toHaveLength(1);
+  expect(el('#sesion-usuario').textContent).toContain('Naza');
+  expect(el('#form-login').hidden).toBe(true);
+  respuestas.set('Logout', () => ({ data: { logout: false } }));
+  el('#salir').click();
+  await esperar();
+  expect(el('#sesion-usuario').textContent).toContain('Naza');
+  respuestas.set('Logout', () => ({ data: { logout: true } }));
+  el('#salir').click();
+  await esperar();
+  expect(el('#form-login').hidden).toBe(false);
+  expect(el('#sesion-usuario').textContent).toBe('');
+  respuestas.set('Login', () => ({ data: { login: persona } }));
+  await ingresar();
+  expect(operaciones('Login')[0].variables).toEqual({ usuario: 'Naza', contrasena: ' clave privada ' });
+  expect(el('#sesion-usuario').textContent).toContain('Naza');
+  expect(campo('#contrasena').value).toBe('');
+  expect(JSON.stringify([localStorage, sessionStorage])).not.toContain('clave privada');
+  expect(el('.qty-control span').textContent).toBe('2');
+  expect(localStorage.getItem('origen.carrito')).toContain('"cantidad":2');
+});
+
+it('CA-8: Informa un ingreso rechazado', async () => {
+  await abrir();
+  expect(operaciones('Yo')).toHaveLength(1);
+  expect(el('#form-login').hidden).toBe(false);
+  for (const code of ['BAD_USER_INPUT', 'UNAUTHENTICATED', 'TOO_MANY_REQUESTS']) {
+    respuestas.set('Login', () => rechazo(code));
+    await ingresar();
+    expect(el('#sesion-feedback').textContent).toContain('<b>' + code + '</b>');
+    expect(el('#sesion-feedback b')).toBeNull();
+    expect(campo('#form-resena button').disabled).toBe(true);
+    expect(el('#form-login').hidden).toBe(false);
+  }
+  expect(operaciones('Login')).toHaveLength(3);
+});
