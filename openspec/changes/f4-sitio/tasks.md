@@ -2,7 +2,7 @@
 
 ## 1. Aprobación y dependencias
 
-- [ ] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-sitio` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-sitio`. Comenzar con CA-1, CA-2 y CA-7 a CA-10 sobre los resolvers integrados. Posponer la migración de CA-3 a CA-6 hasta que Kloster entregue `crearPedido` y `pedido` con sus campos relacionados.
+- [x] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-sitio` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-sitio`. Comenzar con CA-1, CA-2 y CA-7 a CA-10 sobre los resolvers integrados. Posponer la migración de CA-3 a CA-6 hasta que Kloster entregue `crearPedido` y `pedido` con sus campos relacionados.
 
 | Criterio | Nombre del test | Archivo |
 | --- | --- | --- |
@@ -21,8 +21,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 2. Menú y filtros
 
-- [ ] 2.1 Escribir CA-1 y CA-2 de la tabla con Vitest y jsdom. Comprobar que fallen por el transporte o los datos del TP4 y guardar el commit rojo.
-- [ ] 2.2 Conectar `Menu` a `productos` (#16 y #23) mediante el cliente #14. Verificar ambos casos sin cambios y guardar el commit verde.
+- [x] 2.1 Escribir CA-1 y CA-2 de la tabla con Vitest y jsdom. Comprobar que fallen por el transporte o los datos del TP4 y guardar el commit rojo.
+- [x] 2.2 Conectar `Menu` a `productos` (#16 y #23) mediante el cliente #14. Verificar ambos casos sin cambios y guardar el commit verde.
 
 ## 3. Sesión y reseñas
 

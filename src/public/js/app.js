@@ -1,6 +1,8 @@
 /* =============================================================================
    Cafetería Origen — lógica del sitio público
    ============================================================================= */
+import { consultar } from './graphql.js';
+
 (function () {
   'use strict';
 
@@ -123,24 +125,33 @@
   }
 
   /* ------------------------------------------------------------- catálogo */
-  function urlCatalogo() {
-    var params = new URLSearchParams();
-    if (estado.tipo) params.set('tipo', estado.tipo);
-    if (estado.variedad) params.set('variedad', estado.variedad);
-    if (estado.q) params.set('q', estado.q);
-    var s = params.toString();
-    return '/productos' + (s ? '?' + s : '');
-  }
+  const MENU = {
+    operationName: 'Menu',
+    query: `query Menu($filtro: FiltroProductos) {
+      productos(filtro: $filtro) { id nombre tipo precio tamanio variedad { nombre descripcion } }
+    }`,
+  };
+  const tipos = { espresso: 'EXPRESO', filtrado: 'FILTRADO', pasteleria: 'PASTELERIA' };
+  let versionMenu = 0;
+  let temporizador;
 
-  function cargarProductos() {
-    return api(urlCatalogo()).then(function (resp) {
-      if (!resp.ok) {
-        renderErrorProductos(resp.data && resp.data.error);
-        return;
-      }
-      renderProductos(resp.data.productos);
-      renderResultado(resp.data.filtros, resp.data.total);
-    });
+  async function cargarProductos() {
+    clearTimeout(temporizador);
+    const version = ++versionMenu;
+    const filtro = {};
+    if (estado.tipo) filtro.tipo = tipos[estado.tipo];
+    if (estado.variedad) filtro.origen = estado.variedad;
+    if (estado.q.trim()) filtro.texto = estado.q.trim();
+    try {
+      const { productos } = await consultar(MENU, { filtro });
+      if (version !== versionMenu) return;
+      renderProductos(productos);
+      renderResultado(filtro, productos.length);
+    } catch (error) {
+      if (version !== versionMenu) return;
+      $('#resultado-busqueda').textContent = '';
+      renderErrorProductos(error.message);
+    }
   }
 
   function renderProductos(productos) {
@@ -156,8 +167,8 @@
     grid.replaceChildren.apply(grid, productos.map(function (p) {
       window.__productos[p.id] = p;
       var tags = [crear('span', { className: 'tag', text: p.tipo })];
-      if (p.variedad) tags.push(crear('span', { className: 'tag tag-origen', text: p.variedad }));
-      if (p.tamano) tags.push(crear('span', { className: 'tag', text: p.tamano }));
+      if (p.variedad) tags.push(crear('span', { className: 'tag tag-origen', text: p.variedad.nombre }));
+      if (p.tamanio) tags.push(crear('span', { className: 'tag', text: p.tamanio }));
 
       return crear('article', { className: 'product-card' }, [
         crear('div', { className: 'product-top' }, [
@@ -165,7 +176,7 @@
           crear('span', { className: 'product-price', text: money(p.precio) }),
         ]),
         crear('div', { className: 'product-tags' }, tags),
-        crear('p', { className: 'product-desc', text: p.descripcion }),
+        p.variedad && crear('p', { className: 'product-desc', text: p.variedad.descripcion }),
         crear('button', {
           className: 'btn btn-ghost btn-agregar',
           text: 'Agregar',
@@ -178,11 +189,10 @@
   function renderResultado(filtros, total) {
     var el = $('#resultado-busqueda');
 
-    // El texto buscado vuelve del servidor: se muestra como texto (XSS reflejado).
-    if (filtros && filtros.q) {
+    if (filtros && filtros.texto) {
       el.replaceChildren(
         'Resultados para ',
-        crear('strong', { text: filtros.q }),
+        crear('strong', { text: filtros.texto }),
         ' — ' + total + ' producto(s)'
       );
     } else {
@@ -377,8 +387,8 @@
       cargarProductos();
     });
 
-    var temporizador = null;
     $('#filtro-busqueda').addEventListener('input', function (e) {
+      versionMenu++; // Invalida las respuestas en vuelo durante los 250 ms de espera.
       estado.q = e.target.value;
       clearTimeout(temporizador);
       temporizador = setTimeout(cargarProductos, 250);
@@ -405,15 +415,7 @@
     $('#form-resena').addEventListener('submit', enviarReseña);
 
     // Carga inicial
-    api(urlCatalogo()).then(function (resp) {
-      if (resp.ok) {
-        (resp.data.productos || []).forEach(function (p) { window.__productos[p.id] = p; });
-        renderProductos(resp.data.productos);
-        renderResultado(resp.data.filtros, resp.data.total);
-      } else {
-        renderErrorProductos(resp.data.error);
-      }
-    });
+    cargarProductos();
     cargarReseñas();
     renderCarrito();
   }
