@@ -41,8 +41,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 5. Operaciones confirmadas por Gian
 
-- [ ] 5.1 Verificar el merge del PR #26 en `main` y la presencia de los cinco resolvers. Para el ABM escribir CA-11, CA-14 y CA-15, comprobar el fallo y guardar el commit rojo.
-- [ ] 5.2 Integrar alta, edición completa y baja lógica. Verificar CA-11, CA-14 y CA-15 sin cambios y guardar el commit verde.
+- [x] 5.1 Verificar el merge del PR #26 en `main` y la presencia de los cinco resolvers. Para el ABM escribir CA-11, CA-14 y CA-15, comprobar el fallo y guardar el commit rojo.
+- [x] 5.2 Integrar alta, edición completa y baja lógica. Verificar CA-11, CA-14 y CA-15 sin cambios y guardar el commit verde.
 - [ ] 5.3 Escribir CA-12 y CA-13, comprobar el fallo del cambio de contraseña y los indicadores y guardar el commit rojo.
 - [ ] 5.4 Conectar `cambiarContrasena` y `resumenVentas`. Verificar CA-12 y CA-13 sin cambios y guardar el commit verde.
 

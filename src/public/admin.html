@@ -93,7 +93,7 @@
             <h3>Alta / edición de producto</h3>
             <form id="form-producto" novalidate>
               <input type="hidden" id="producto-id">
-              <label class="field"><span>Nombre</span><input type="text" id="p-nombre" required></label>
+              <label class="field"><span>Nombre</span><input type="text" id="p-nombre" required minlength="2" maxlength="80"></label>
               <div class="grid-2">
                 <label class="field"><span>Tipo</span>
                   <select id="p-tipo">
@@ -113,23 +113,29 @@
               </div>
               <div class="grid-3">
                 <label class="field"><span>Tamaño</span>
-                  <select id="p-tamano">
-                    <option value="">—</option>
-                    <option value="Pocillo">Pocillo</option>
-                    <option value="Mediano">Mediano</option>
-                    <option value="Taza grande">Taza grande</option>
-                  </select>
+                  <input id="p-tamano" maxlength="30" list="tamanios">
+                  <datalist id="tamanios">
+                    <option value="Pocillo"></option>
+                    <option value="Mediano"></option>
+                    <option value="Taza grande"></option>
+                  </datalist>
                 </label>
-                <label class="field"><span>Gramos</span><input type="number" id="p-gramos" min="0" step="1"></label>
-                <label class="field"><span>Precio base ($)</span><input type="number" id="p-precio-base" min="0" step="1" value="2500"></label>
+                <label class="field"><span>Gramos</span><input type="number" id="p-gramos" min="1" max="100" step="1"></label>
+                <label class="field"><span>Precio base ($)</span><input type="number" id="p-precio-base" min="0" step="1" max="1000000" required></label>
               </div>
-              <label class="field"><span>Precio por gramo ($)</span><input type="number" id="p-precio-gramo" min="0" step="1" value="140"></label>
-              <label class="field"><span>Descripción</span><textarea id="p-descripcion" rows="2"></textarea></label>
+              <label class="field"><span>Precio por gramo ($)</span><input type="number" id="p-precio-gramo" min="0" step="1" max="1000000"></label>
+              <label class="field"><span>Descripción</span><textarea id="p-descripcion" maxlength="300" rows="2"></textarea></label>
+              <div id="aviso-edicion" hidden>
+                <p>El catálogo solo devuelve el precio final. Volvé a ingresar los precios y la descripción del producto.</p>
+                <label><input type="checkbox" id="p-confirmar">
+                  Confirmo los nuevos valores. Dejar el precio por gramo vacío lo fija en cero y dejar la descripción vacía la borra.
+                </label>
+              </div>
               <div class="form-actions">
                 <button type="submit" class="btn btn-primary">Guardar producto</button>
                 <button type="button" class="btn btn-ghost" id="btn-limpiar-producto">Limpiar</button>
               </div>
-              <p class="form-feedback" id="producto-feedback"></p>
+              <p class="form-feedback" id="producto-feedback" role="status"></p>
             </form>
 
             <h3 class="mt">Subir imagen (logo / foto del menú)</h3>
