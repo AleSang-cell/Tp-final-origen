@@ -76,11 +76,90 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
 **Responsable** — Alejo.
 
-- Qué es — Pendiente.
-- Cómo se observó y evidencia — Pendiente.
-- Cómo se corrigió — Pendiente.
-- Test que la cubre — Pendiente.
-- Qué cambiaríamos en un proyecto real — Pendiente.
+- **Qué es** — Abuso de alias. En GraphQL un mismo campo se puede pedir muchas veces en una sola operación si cada aparición lleva un alias distinto: `p1: productos { id } p2: productos { id } … p100: productos { id }`. Con una sola petición HTTP se multiplica el trabajo del servidor y de la base, y cualquier límite que cuente peticiones deja de medir lo que de verdad se ejecuta. El caso clásico es la fuerza bruta: cien `login` con alias, cada uno con otra contraseña.
+
+- **Cómo se observó y evidencia** — Con la app en `NODE_ENV=test npm start`: antes del fix, con el commit `6f20f1f` en el puerto 3002; después, con el commit `ed9e976` en el puerto 3001. Las operaciones con 100 alias se arman en la shell:
+
+  ```
+  $ PRODUCTOS=$(for i in $(seq 1 100); do printf 'p%d: productos { id } ' $i; done)
+  $ LOGINS=$(for i in $(seq 1 100); do printf 'l%d: login(usuario: \\"valentina\\", contrasena: \\"x%d\\") { id } ' $i $i; done)
+  ```
+
+  Antes del fix, una consulta anónima con 100 `productos` con alias se ejecuta entera: 100 resolvers y 100 listas de 20 productos.
+
+  ```
+  $ curl -s -i -X POST http://localhost:3002/graphql -H 'Content-Type: application/json' \
+      -d "{\"query\":\"query Muchos { $PRODUCTOS }\"}"
+  HTTP/1.1 200 OK
+  {"data":{"p1":[{"id":"1"},{"id":"2"}, …],"p2":[…], … ,"p100":[…]}}      ← 100 claves en data, sin errors
+  ```
+
+  Con `login` el daño hoy queda acotado por el esquema, no por un control. `login` devuelve `Usuario!` y los campos de una mutación se ejecutan en serie, así que el primer `login` que falla anula `data` y graphql-js no ejecuta los otros 99. La mutación consume un solo intento:
+
+  ```
+  $ curl -s -i -X POST http://localhost:3002/graphql -H 'Content-Type: application/json' \
+      -d "{\"query\":\"mutation Entrar { $LOGINS }\"}"
+  HTTP/1.1 200 OK
+  {"errors":[{"message":"Usuario o contraseña incorrectos.", …,"path":["l1"],"extensions":{"code":"UNAUTHENTICATED"}}],"data":null}
+  ```
+
+  Bastaría con que `login` admitiera nulo para que esa misma petición probara 100 contraseñas.
+
+  Después del fix, las dos operaciones se rechazan antes de ejecutar cualquier campo. Un rechazo no consume intentos de login:
+
+  ```
+  $ curl -s -i -X POST http://localhost:3001/graphql … -d "{\"query\":\"query Muchos { $PRODUCTOS }\"}"
+  HTTP/1.1 400 Bad Request
+  {"errors":[{"message":"La operación tiene demasiados alias.","extensions":{"code":"TOO_MANY_REQUESTS"}}]}
+
+  $ curl -s -i -X POST http://localhost:3001/graphql … -d "{\"query\":\"mutation Entrar { $LOGINS }\"}"
+  HTTP/1.1 400 Bad Request
+  {"errors":[{"message":"La operación tiene demasiados alias.","extensions":{"code":"TOO_MANY_REQUESTS"}}]}
+
+  $ curl -s -i -X POST http://localhost:3001/graphql … -d '{"query":"query Diez { a1: __typename … a10: __typename }"}'
+  HTTP/1.1 200 OK
+  {"data":{"a1":"Query", … ,"a10":"Query"}}
+  ```
+
+  El contador de intentos de Gian (`f2-sesion`, CA-7) sigue contando cada `login`. Con 6 peticiones separadas, cada una con un `login` incorrecto, las cinco primeras dan `UNAUTHENTICATED` y la sexta se bloquea:
+
+  ```
+  $ for i in $(seq 1 6); do curl -s -X POST http://localhost:3001/graphql -H 'Content-Type: application/json' \
+      -d '{"query":"mutation Entrar { login(usuario: \"valentina\", contrasena: \"x\") { id } }"}'; echo; done
+  {"errors":[{"message":"Usuario o contraseña incorrectos.", …,"extensions":{"code":"UNAUTHENTICATED"}}],"data":null}   ← ×5
+  {"errors":[{"message":"Demasiados intentos. Probá de nuevo más tarde.", …,"extensions":{"code":"TOO_MANY_REQUESTS"}}],"data":null}
+  ```
+
+  En el servidor de antes, el bloqueo llegó en la quinta petición, porque la mutación con 100 alias ya había consumido un intento.
+
+- **Cómo se corrigió** — En `src/graphql/seguridad.ts`:
+  - `LIMITE_ALIAS = 10`, el tope que fijó el grupo (AGENTS.md). La consulta de la barra usa 2.
+  - `contarAlias(operacion, fragmentos)` es una función pura que cuenta los campos con alias en todos los niveles: los subcampos, los fragmentos inline y cada uso de un fragmento con nombre. Contar cada uso puede sobrestimar, pero nunca subestima, así que esconder alias en fragmentos no sirve.
+  - `pluginLimiteAlias` cuenta en `didResolveOperation`, después de la validación y antes de ejecutar. Para entonces Apollo ya eligió la operación según `operationName`, así que solo cuenta la que se ejecuta, y ya rechazó los fragmentos cíclicos. Si se pasa del tope, lanza `TOO_MANY_REQUESTS` con «La operación tiene demasiados alias.» y `extensions.http.status: 400`. Apollo usa ese estado y lo quita de la respuesta.
+  - No es una regla de `validationRules` porque Apollo pisa el código con `GRAPHQL_VALIDATION_FAILED` y el cliente recibiría el mensaje genérico de `f3-errores`.
+  - El plugin se registra en `crearServidorApollo()` (`src/graphql/servidor.ts`).
+
+  El tope acota cuántos `login` entran en una operación y el contador de Gian hace que cada uno consuma un intento. Entre los dos cierran la falla, sin depender de que `login` sea no nulo.
+
+- **Test que la cubre**
+  - `tests/unit/contar-alias.test.ts` (`npm test`) prueba `contarAlias` sin servidor, sobre operaciones armadas con `parse()`:
+    - CA-10: una operación sin alias cuenta 0.
+    - CA-11: cuenta en todos los niveles.
+    - CA-12: un fragmento usado dos veces cuenta dos veces.
+  - `tests/seguridad/falla-26-alias.test.ts` (`npm run test:seguridad`):
+    - CA-1: por HTTP, 100 `login` con alias dan 400 y `TOO_MANY_REQUESTS`, sin `data`, y un espía sobre `autenticar` confirma que no se llama.
+    - CA-2 a CA-5: 11 alias se rechazan, también cuando se esconden en un fragmento con nombre, en uno inline o dentro de un subcampo.
+    - CA-6: 10 alias se aceptan.
+    - CA-7: la consulta de la barra no se rechaza.
+    - CA-8: solo cuenta la operación indicada por `operationName`.
+    - CA-9: el mensaje no repite los alias ni los campos, y `extensions` trae solo `code`.
+
+  En el rojo fallaban CA-1 a CA-5, CA-9 y los tres unitarios.
+
+- **Qué cambiaríamos en un proyecto real** — El tope de alias es una medida gruesa. En un proyecto real lo combinaríamos con un análisis de costo por campo (falla 28), que mide el trabajo real y no la forma del documento, y con persisted queries para el front propio: el servidor solo aceptaría las operaciones registradas. Además:
+  - Guardaríamos el contador de intentos de login en un almacenamiento compartido entre instancias (Redis), porque el contador en memoria se pierde al reiniciar y cada instancia contaría por su lado.
+  - Sumaríamos a `check:security` un control que falle si se quita `pluginLimiteAlias` de los plugins.
+  - Registraríamos en los logs las operaciones rechazadas por el tope, porque un pico suele indicar un intento de abuso.
 
 ## Falla 27
 
