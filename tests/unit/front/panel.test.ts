@@ -183,3 +183,109 @@ it('CA-8: Informa conectividad y retira diagnóstico', async () => {
   }
   expect(rutas).not.toContain('/api/_diagnostico');
 });
+
+const cafe = { id: '8', nombre: 'Doble', tipo: 'EXPRESO', precio: 8100, tamanio: 'Doble', gramosCafe: 40,
+  variedad: { nombre: 'Brasil', descripcion: 'Descripción del origen' } };
+
+function completarCafe() {
+  cambiar('#p-tipo', 'espresso');
+  campo('#p-nombre').value = 'Doble';
+  cambiar('#p-variedad', 'Brasil');
+  campo('#p-tamano').value = 'Doble';
+  campo('#p-gramos').value = '40';
+  campo('#p-precio-base').value = '2500';
+  campo('#p-precio-gramo').value = '140';
+  campo('#p-descripcion').value = 'Notas de cacao';
+}
+
+it('CA-11: Guarda y da de baja productos', async () => {
+  const productos: (typeof cafe)[] = [];
+  respuestas.set('ProductosPanel', () => ({ data: { productos } }));
+  respuestas.set('CrearProducto', () => {
+    productos.push({ ...cafe });
+    return { data: { crearProducto: cafe } };
+  });
+  await abrir();
+  completarCafe();
+  enviar('#form-producto');
+  await esperar();
+  const input = { tipo: 'EXPRESO', nombre: 'Doble', origen: 'Brasil', tamanio: 'Doble', gramosCafe: 40,
+    precioBase: 2500, precioPorGramo: 140, descripcion: 'Notas de cacao' };
+  expect(operaciones('CrearProducto')[0]?.variables).toEqual({ input });
+  expect(el('#tabla-productos').textContent).toMatch(/8\.?100/);
+  el('[data-editar="8"]').click();
+  completarCafe();
+  campo('#p-precio-base').value = '2600';
+  campo('#p-confirmar').checked = true;
+  for (const code of ['BAD_USER_INPUT', 'NOT_FOUND']) {
+    respuestas.set('ActualizarProducto', () => rechazo(code));
+    enviar('#form-producto');
+    await esperar();
+    expect(campo('#producto-id').value).toBe('8');
+    expect(campo('#p-precio-base').value).toBe('2600');
+    expect(el('#producto-feedback').textContent).toContain(code);
+  }
+  respuestas.set('ActualizarProducto', () => {
+    productos[0].precio = 8200;
+    return { data: { actualizarProducto: productos[0] } };
+  });
+  enviar('#form-producto');
+  await esperar();
+  expect(operaciones('ActualizarProducto').at(-1)?.variables).toEqual({ id: '8', input: { ...input, precioBase: 2600 } });
+  expect(operaciones('CrearProducto')).toHaveLength(1);
+  expect(el('#tabla-productos').textContent).toMatch(/8\.?200/);
+  vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  respuestas.set('EliminarProducto', () => ({ data: { eliminarProducto: productos.pop() } }));
+  el('[data-borrar="8"]').click();
+  expect(operaciones('EliminarProducto')).toHaveLength(0);
+  el('[data-borrar="8"]').click();
+  await esperar();
+  expect(operaciones('EliminarProducto')[0].variables).toEqual({ id: '8' });
+  expect(operaciones('ProductosPanel')).toHaveLength(4);
+  expect(el('#tabla-productos').textContent).not.toContain('Doble');
+});
+
+it('CA-14: Respeta los campos del formulario según el tipo', async () => {
+  respuestas.set('CrearProducto', () => ({ data: { crearProducto: cafe } }));
+  await abrir();
+  completarCafe();
+  cambiar('#p-tipo', 'filtrado');
+  campo('#p-precio-base').value = '0';
+  campo('#p-precio-gramo').value = '0';
+  enviar('#form-producto');
+  await esperar();
+  expect(operaciones('CrearProducto')[0]?.variables.input).toEqual({
+    tipo: 'FILTRADO', nombre: 'Doble', origen: 'Brasil', tamanio: 'Doble', gramosCafe: 40,
+    precioBase: 0, precioPorGramo: 0, descripcion: 'Notas de cacao',
+  });
+  completarCafe();
+  cambiar('#p-tipo', 'pasteleria');
+  campo('#p-nombre').value = 'Muffin';
+  campo('#p-precio-gramo').value = '';
+  enviar('#form-producto');
+  await esperar();
+  expect(operaciones('CrearProducto')[1].variables.input).toEqual({
+    tipo: 'PASTELERIA', nombre: 'Muffin', precioBase: 2500, descripcion: 'Notas de cacao',
+  });
+});
+
+it('CA-15: Evita perder valores al editar', async () => {
+  respuestas.set('ProductosPanel', () => ({ data: { productos: [cafe] } }));
+  await abrir();
+  expect(el('[data-editar="8"]')).not.toBeNull();
+  el('[data-editar="8"]').click();
+  expect(campo('#p-tamano').value).toBe('Doble');
+  for (const id of ['#p-precio-base', '#p-precio-gramo', '#p-descripcion']) expect(campo(id).value).toBe('');
+  expect(campo('#p-confirmar').checked).toBe(false);
+  enviar('#form-producto');
+  campo('#p-precio-base').value = '0';
+  enviar('#form-producto');
+  await esperar();
+  expect(operaciones('ActualizarProducto')).toHaveLength(0);
+  expect(el('#producto-feedback').textContent).toMatch(/confirm/i);
+  respuestas.set('ActualizarProducto', () => ({ data: { actualizarProducto: cafe } }));
+  campo('#p-confirmar').checked = true;
+  enviar('#form-producto');
+  await esperar();
+  expect(operaciones('ActualizarProducto')[0].variables.input).toMatchObject({ precioBase: 0 });
+});
