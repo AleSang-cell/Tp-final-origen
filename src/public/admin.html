@@ -26,25 +26,21 @@
   <div class="wrap">
 
     <!-- ============ LOGIN ============ -->
-    <section class="card login-card" id="vista-login">
+    <section class="card login-card" id="vista-login" hidden>
       <h1>Iniciar sesión</h1>
       <p class="muted">Acceso al panel de la cafetería.</p>
       <form id="form-login" novalidate>
         <label class="field">
           <span>Usuario</span>
-          <input type="text" id="login-usuario" name="username" required placeholder="admin">
+          <input type="text" id="login-usuario" name="username" autocomplete="username" required placeholder="admin">
         </label>
         <label class="field">
           <span>Contraseña</span>
-          <input type="password" id="login-password" name="password" required placeholder="••••••••">
+          <input type="password" id="login-password" name="password" autocomplete="current-password" required placeholder="••••••••">
         </label>
         <button type="submit" class="btn btn-primary btn-block">Entrar</button>
         <p class="form-feedback" id="login-feedback"></p>
       </form>
-      <p class="muted small">
-        <strong>Usuarios de prueba:</strong> admin/admin ·
-        valentina/origen2024 · barista/cafe123 · mozo/mozo123 · cliente/cliente
-      </p>
     </section>
 
     <!-- ============ PANEL ============ -->
@@ -58,6 +54,7 @@
         </div>
       </div>
 
+      <p id="panel-feedback" class="form-feedback" role="alert"></p>
       <nav class="tabs" id="tabs">
         <button class="tab is-active" data-vista="resumen">Resumen</button>
         <button class="tab" data-vista="pedidos">Pedidos</button>
@@ -96,7 +93,7 @@
             <h3>Alta / edición de producto</h3>
             <form id="form-producto" novalidate>
               <input type="hidden" id="producto-id">
-              <label class="field"><span>Nombre</span><input type="text" id="p-nombre" required></label>
+              <label class="field"><span>Nombre</span><input type="text" id="p-nombre" required minlength="2" maxlength="80"></label>
               <div class="grid-2">
                 <label class="field"><span>Tipo</span>
                   <select id="p-tipo">
@@ -116,30 +113,36 @@
               </div>
               <div class="grid-3">
                 <label class="field"><span>Tamaño</span>
-                  <select id="p-tamano">
-                    <option value="">—</option>
-                    <option value="Pocillo">Pocillo</option>
-                    <option value="Mediano">Mediano</option>
-                    <option value="Taza grande">Taza grande</option>
-                  </select>
+                  <input id="p-tamano" maxlength="30" list="tamanios">
+                  <datalist id="tamanios">
+                    <option value="Pocillo"></option>
+                    <option value="Mediano"></option>
+                    <option value="Taza grande"></option>
+                  </datalist>
                 </label>
-                <label class="field"><span>Gramos</span><input type="number" id="p-gramos" min="0" step="1"></label>
-                <label class="field"><span>Precio base ($)</span><input type="number" id="p-precio-base" min="0" step="1" value="2500"></label>
+                <label class="field"><span>Gramos</span><input type="number" id="p-gramos" min="1" max="100" step="1"></label>
+                <label class="field"><span>Precio base ($)</span><input type="number" id="p-precio-base" min="0" step="1" max="1000000" required></label>
               </div>
-              <label class="field"><span>Precio por gramo ($)</span><input type="number" id="p-precio-gramo" min="0" step="1" value="140"></label>
-              <label class="field"><span>Descripción</span><textarea id="p-descripcion" rows="2"></textarea></label>
+              <label class="field"><span>Precio por gramo ($)</span><input type="number" id="p-precio-gramo" min="0" step="1" max="1000000"></label>
+              <label class="field"><span>Descripción</span><textarea id="p-descripcion" maxlength="300" rows="2"></textarea></label>
+              <div id="aviso-edicion" hidden>
+                <p>El catálogo solo devuelve el precio final. Volvé a ingresar los precios y la descripción del producto.</p>
+                <label><input type="checkbox" id="p-confirmar">
+                  Confirmo los nuevos valores. Dejar el precio por gramo vacío lo fija en cero y dejar la descripción vacía la borra.
+                </label>
+              </div>
               <div class="form-actions">
                 <button type="submit" class="btn btn-primary">Guardar producto</button>
                 <button type="button" class="btn btn-ghost" id="btn-limpiar-producto">Limpiar</button>
               </div>
-              <p class="form-feedback" id="producto-feedback"></p>
+              <p class="form-feedback" id="producto-feedback" role="status"></p>
             </form>
 
             <h3 class="mt">Subir imagen (logo / foto del menú)</h3>
             <form id="form-upload" novalidate>
-              <label class="field"><span>Archivo</span><input type="file" id="archivo-subida"></label>
+              <label class="field"><span>PNG, JPG, GIF o WEBP de hasta 2 MB</span><input type="file" id="archivo-subida" accept=".png,.jpg,.jpeg,.gif,.webp"></label>
               <button type="submit" class="btn btn-ghost">Subir archivo</button>
-              <p class="form-feedback" id="upload-feedback"></p>
+              <p class="form-feedback" id="upload-feedback" role="status"></p>
             </form>
           </div>
         </div>
@@ -153,7 +156,15 @@
           <div class="inline-form">
             <label class="field">
               <span>Origen</span>
-              <input type="text" id="reporte-variedad" placeholder="Brasil">
+              <select id="reporte-variedad">
+                <option value="">Todos</option>
+                <option>Brasil</option>
+                <option>Colombia</option>
+                <option>Etiopía</option>
+              </select>
+            </label>
+            <label class="field"><span>Desde</span><input type="date" id="reporte-desde"></label>
+            <label class="field"><span>Hasta inclusive</span><input type="date" id="reporte-hasta">
             </label>
             <button class="btn btn-primary" id="btn-reporte-variedad">Consultar</button>
           </div>
@@ -166,12 +177,13 @@
       <div class="tab-panel" data-panel="usuarios">
         <div class="card">
           <h3>Usuarios del sistema</h3>
+          <p class="form-feedback" id="usuarios-feedback" role="status"></p>
           <div class="table-wrap"><table id="tabla-usuarios"></table></div>
         </div>
         <div class="card">
           <h3>Cambiar mi contraseña</h3>
           <form id="form-password" novalidate>
-            <label class="field"><span>Nueva contraseña</span><input type="password" id="nueva-password" required></label>
+            <label class="field"><span>Nueva contraseña (12 a 128 caracteres)</span><input type="password" id="nueva-password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
             <button type="submit" class="btn btn-primary">Actualizar contraseña</button>
             <p class="form-feedback" id="password-feedback"></p>
           </form>
@@ -191,14 +203,7 @@
               </label>
               <button type="submit" class="btn btn-primary">Probar conexión</button>
             </form>
-            <pre class="output" id="salida-conexion"></pre>
-          </div>
-
-          <div class="card">
-            <h3>Diagnóstico del servidor</h3>
-            <p class="muted small">Muestra el estado interno del servidor.</p>
-            <button class="btn btn-ghost" id="btn-diagnostico">Ver diagnóstico</button>
-            <pre class="output" id="salida-diagnostico"></pre>
+            <p class="form-feedback" id="salida-conexion" role="status"></p>
           </div>
         </div>
       </div>
@@ -207,6 +212,6 @@
   </div>
 </main>
 
-<script src="/js/admin.js"></script>
+<script type="module" src="/js/admin.js"></script>
 </body>
 </html>
