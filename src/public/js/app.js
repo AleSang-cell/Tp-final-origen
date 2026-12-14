@@ -320,6 +320,61 @@ import { consultar } from './graphql.js';
     });
   }
 
+  /* --------------------------------------------------------------- sesión */
+  const YO = { operationName: 'Yo', query: 'query Yo { yo { id usuario rol } }' };
+  const LOGIN = {
+    operationName: 'Login',
+    query: `mutation Login($usuario: String!, $contrasena: String!) {
+      login(usuario: $usuario, contrasena: $contrasena) { id usuario rol }
+    }`,
+  };
+  const LOGOUT = { operationName: 'Logout', query: 'mutation Logout { logout }' };
+
+  function mostrarSesion(persona) {
+    estado.persona = persona;
+    tokenCsrf = null;
+    $('#form-login').hidden = !!persona;
+    $('#sesion-activa').hidden = !persona;
+    $('#sesion-usuario').textContent = persona?.usuario || '';
+    $('#form-resena button').disabled = !persona;
+  }
+
+  async function recuperarSesion() {
+    try {
+      mostrarSesion((await consultar(YO)).yo);
+    } catch (error) {
+      mostrarSesion(null);
+      $('#sesion-feedback').textContent = error.message;
+    }
+  }
+
+  async function cambiarSesion(evento) {
+    evento.preventDefault();
+    const salir = evento.currentTarget === $('#salir');
+    const boton = salir ? $('#salir') : $('#form-login button');
+    if (boton.disabled) return;
+    boton.disabled = true;
+    $('#sesion-feedback').textContent = '';
+    try {
+      if (salir) {
+        const { logout } = await consultar(LOGOUT);
+        if (!logout) throw new Error('No se pudo cerrar la sesión.');
+        mostrarSesion(null);
+      } else {
+        const { login } = await consultar(LOGIN, {
+          usuario: $('#usuario').value.trim(),
+          contrasena: $('#contrasena').value,
+        });
+        mostrarSesion(login);
+      }
+    } catch (error) {
+      $('#sesion-feedback').textContent = error.message;
+    } finally {
+      $('#contrasena').value = '';
+      boton.disabled = false;
+    }
+  }
+
   /* --------------------------------------------------------------- reseñas */
   function cargarReseñas() {
     return api('/comentarios').then(function (resp) {
@@ -347,12 +402,13 @@ import { consultar } from './graphql.js';
 
   function enviarReseña(evento) {
     evento.preventDefault();
+    if (!estado.persona) return;
     var feedback = $('#resena-feedback');
     feedback.className = 'form-feedback';
     feedback.textContent = 'Publicando…';
 
     postJSON('/comentarios', {
-      autor: $('#resena-autor').value,
+      autor: estado.persona.usuario,
       texto: $('#resena-texto').value,
       calificacion: Number($('#resena-calificacion').value),
     }).then(function (resp) {
@@ -412,9 +468,12 @@ import { consultar } from './graphql.js';
     });
 
     $('#form-pedido').addEventListener('submit', enviarPedido);
+    $('#form-login').addEventListener('submit', cambiarSesion);
+    $('#salir').addEventListener('click', cambiarSesion);
     $('#form-resena').addEventListener('submit', enviarReseña);
 
     // Carga inicial
+    recuperarSesion();
     cargarProductos();
     cargarReseñas();
     renderCarrito();
