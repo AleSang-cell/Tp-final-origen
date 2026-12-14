@@ -1,7 +1,14 @@
 import type { ApolloServerOptions, ApolloServerPlugin } from '@apollo/server';
 import { ApolloServerErrorCode, unwrapResolverError } from '@apollo/server/errors';
 import type { NextFunction, Request, Response } from 'express';
-import type { GraphQLFormattedError } from 'graphql';
+import {
+  GraphQLError,
+  Kind,
+  type FragmentDefinitionNode,
+  type GraphQLFormattedError,
+  type OperationDefinitionNode,
+  type SelectionSetNode,
+} from 'graphql';
 
 import { origenPermitido } from '../middleware/csrf';
 import type { Contexto } from './contexto';
@@ -9,7 +16,7 @@ import { CODIGOS } from './errores';
 
 /**
  * Límites de seguridad de la API GraphQL.
- * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores, f3-csrf, f3-falla-31 y f3-falla-32
+ * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores, f3-csrf, f3-falla-26, f3-falla-31 y f3-falla-32
  */
 
 // --- formatError -------------------------------------------------------------
@@ -25,6 +32,7 @@ export const MENSAJES_ERROR = {
   UNA_OPERACION_POR_PETICION: 'Se permite una sola operación por petición.',
   CUERPO_DEMASIADO_GRANDE: 'La petición supera el tamaño máximo de 100 KB.',
   JSON_INVALIDO: 'El cuerpo de la petición no es un JSON válido.',
+  DEMASIADOS_ALIAS: 'La operación tiene demasiados alias.',
 } as const;
 
 /** Los cinco códigos del contrato (errores.ts): su mensaje llega sin cambios. */
@@ -114,6 +122,67 @@ export function verificarOrigenGraphQL(req: Request, res: Response, next: NextFu
 export function responderErrorGraphQL(res: Response, status: number, mensaje: string, codigo: string): void {
   res.status(status).json({ errors: [{ message: mensaje, extensions: { code: codigo } }] });
 }
+
+// --- Falla 26: alias -----------------------------------------------------------
+
+/** Máximo de alias por operación (AGENTS.md). La barra usa 2. */
+export const LIMITE_ALIAS = 10;
+
+/** Fragmentos con nombre de un documento, por nombre. */
+export type FragmentosPorNombre = ReadonlyMap<string, FragmentDefinitionNode>;
+
+function contarEnSeleccion(seleccion: SelectionSetNode, fragmentos: FragmentosPorNombre): number {
+  let total = 0;
+  for (const nodo of seleccion.selections) {
+    if (nodo.kind === Kind.FIELD) {
+      if (nodo.alias) total += 1;
+      if (nodo.selectionSet) total += contarEnSeleccion(nodo.selectionSet, fragmentos);
+    } else if (nodo.kind === Kind.INLINE_FRAGMENT) {
+      total += contarEnSeleccion(nodo.selectionSet, fragmentos);
+    } else {
+      // Cada uso de un fragmento con nombre suma sus alias otra vez.
+      const fragmento = fragmentos.get(nodo.name.value);
+      if (fragmento) total += contarEnSeleccion(fragmento.selectionSet, fragmentos);
+    }
+  }
+  return total;
+}
+
+/**
+ * Cuenta los campos con alias de una operación, en todos los niveles, en los
+ * fragmentos inline y en cada uso de un fragmento con nombre. Puede sobrestimar
+ * (dos usos iguales se fusionan al ejecutar), nunca subestima. No entra en un
+ * bucle porque se llama después de la validación (regla NoFragmentCycles).
+ */
+export function contarAlias(operacion: OperationDefinitionNode, fragmentos: FragmentosPorNombre): number {
+  return contarEnSeleccion(operacion.selectionSet, fragmentos);
+}
+
+/**
+ * Falla 26: rechaza la operación con más de LIMITE_ALIAS alias antes de ejecutar
+ * cualquier campo. Va en didResolveOperation y no como regla de validación para
+ * conservar TOO_MANY_REQUESTS y su mensaje; extensions.http fija el 400 (Apollo
+ * lo quita antes de responder) y sin él Apollo respondería 500.
+ */
+export const pluginLimiteAlias: ApolloServerPlugin<Contexto> = {
+  async requestDidStart() {
+    return {
+      async didResolveOperation({ operation, document }) {
+        // Apollo ya eligió la operación en este punto; el tipo admite undefined.
+        if (!operation) return;
+        const fragmentos = new Map<string, FragmentDefinitionNode>();
+        for (const definicion of document.definitions) {
+          if (definicion.kind === Kind.FRAGMENT_DEFINITION) fragmentos.set(definicion.name.value, definicion);
+        }
+        if (contarAlias(operation, fragmentos) > LIMITE_ALIAS) {
+          throw new GraphQLError(MENSAJES_ERROR.DEMASIADOS_ALIAS, {
+            extensions: { code: CODIGOS.DEMASIADOS_INTENTOS, http: { status: 400 } },
+          });
+        }
+      },
+    };
+  },
+};
 
 // --- Falla 29: batching ------------------------------------------------------
 
