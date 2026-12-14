@@ -22,8 +22,8 @@ En cada entrada, anotar qué se le pidió al agente, qué devolvió, qué estaba
 
 | Entrada | Pedido al agente | Qué devolvió | Qué estaba mal o era inseguro | Cómo se detectó | Cómo se corrigió | Falla o evidencia |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Pendiente | Pendiente | Pendiente | Pendiente | Pendiente | Pendiente |
-| 2 | Pendiente | Pendiente | Pendiente | Pendiente | Pendiente | Pendiente |
+| 1 | Redactar las cinco specs de Fase 1 (`f1-*`) en formato OpenSpec, cada una con su SDL. | Cinco specs con un bloque `### SDL` dentro de la sección `## ADDED Requirements`. | Ese encabezado rompe el formato de OpenSpec: las cinco specs no pasaban `openspec validate --strict`. Ya estaban aprobadas y mergeadas (#7 a #11), porque nadie había corrido el validador. | Me avisaron en el grupo que las cinco fallaban. Antes de tocarlas se instaló OpenSpec 2.3.0 y se comprobó: 16 ítems pasaban y 5 fallaban. | En un PR propio de spec, el SDL pasó a la sección `## Purpose` sin encabezado, sin cambiar ningún criterio de aceptación. Quedaron 21 de 21. | PR #19; specs `f1-*` de `openspec/changes/`. |
+| 2 | Implementar en verde la cola de la barra (`f1-cola-barra`): la consulta `pedidos` con filtros opcionales por estado y mesa. | Un `listarCola()` que armaba el `WHERE` con un template string (`${donde}`), según qué filtros llegaban. | Los valores iban como parámetros y solo se interpolaban fragmentos fijos y marcadores `$n`, así que no era explotable. Pero es SQL armado con `${...}`, prohibido en el proyecto: el siguiente cambio podía meter un dato del usuario en ese hueco. Los 276 tests pasaban igual. | `npm run check:security` dio 36 de 37: el control SQLI-01 marcó la línea en `pedidos.service.ts`. | Se reemplazó por una consulta fija, `($1::text IS NULL OR estado = $1) AND ($2::int IS NULL OR mesa_id = $2)`. `check:security` quedó en 37 de 37 y los tests siguieron en verde. | Inyección SQL (SQLI-01). Commit `38e6a1a`; PR #39; CA-20 en `tests/seguridad/tp4-pedidos.test.ts`. |
 
 ## Naza
 
