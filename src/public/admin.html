@@ -150,7 +150,15 @@
           <div class="inline-form">
             <label class="field">
               <span>Origen</span>
-              <input type="text" id="reporte-variedad" placeholder="Brasil">
+              <select id="reporte-variedad">
+                <option value="">Todos</option>
+                <option>Brasil</option>
+                <option>Colombia</option>
+                <option>Etiopía</option>
+              </select>
+            </label>
+            <label class="field"><span>Desde</span><input type="date" id="reporte-desde"></label>
+            <label class="field"><span>Hasta inclusive</span><input type="date" id="reporte-hasta">
             </label>
             <button class="btn btn-primary" id="btn-reporte-variedad">Consultar</button>
           </div>
@@ -163,6 +171,7 @@
       <div class="tab-panel" data-panel="usuarios">
         <div class="card">
           <h3>Usuarios del sistema</h3>
+          <p class="form-feedback" id="usuarios-feedback" role="status"></p>
           <div class="table-wrap"><table id="tabla-usuarios"></table></div>
         </div>
         <div class="card">
@@ -188,14 +197,7 @@
               </label>
               <button type="submit" class="btn btn-primary">Probar conexión</button>
             </form>
-            <pre class="output" id="salida-conexion"></pre>
-          </div>
-
-          <div class="card">
-            <h3>Diagnóstico del servidor</h3>
-            <p class="muted small">Muestra el estado interno del servidor.</p>
-            <button class="btn btn-ghost" id="btn-diagnostico">Ver diagnóstico</button>
-            <pre class="output" id="salida-diagnostico"></pre>
+            <p class="form-feedback" id="salida-conexion" role="status"></p>
           </div>
         </div>
       </div>

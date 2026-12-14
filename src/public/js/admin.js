@@ -173,6 +173,7 @@ import { consultar } from './graphql.js';
     usuario = null;
     tokenCsrf = null;
     productosCache = {};
+    ventas = null;
     $('#vista-login').hidden = false;
     $('#vista-panel').hidden = true;
     $('#admin-user').replaceChildren();
@@ -460,66 +461,99 @@ import { consultar } from './graphql.js';
     });
   }
 
-  function consultarVentas() {
-    var caja = $('#reporte-feedback');
-    var variedad = $('#reporte-variedad').value;
+  const REPORTE = {
+    operationName: 'Reporte',
+    query: `query Reporte($desde: String, $hasta: String) {
+      reportePorOrigen(desde: $desde, hasta: $hasta) { origen unidades facturado }
+    }`,
+  };
+  let ventas = null;
 
-    api('/reportes/ventas-por-variedad?variedad=' + encodeURIComponent(variedad)).then(function (resp) {
-      if (!resp.ok) {
-        feedback(caja, 'Error: ' + (resp.data.error || 'desconocido'), false);
-        $('#tabla-ventas').replaceChildren();
-        return;
-      }
-      var ventas = resp.data.ventas || [];
-      var cuerpo = crear('tbody', null, ventas.map(function (v) {
-        return crear('tr', null, [
-          crear('td', { text: v.variedad }),
-          crear('td', { text: v.nombre }),
-          crear('td', { className: 'num', text: v.unidades }),
-          crear('td', { className: 'num', text: money(v.total) }),
-        ]);
-      }));
-      pintar($('#tabla-ventas'), [
-        encabezado(['Origen', 'Producto', ['Unidades', 'num'], ['Total', 'num']]),
-        cuerpo,
-      ]);
-      feedback(caja, 'Consulta realizada.', true);
-    });
+  function pintarVentas() {
+    if (!ventas || !esAdmin()) return;
+    const origen = $('#reporte-variedad').value;
+    const filas = ventas.filter(v => !origen || origen === v.origen);
+    const cuerpo = crear('tbody', null, filas.map(v => crear('tr', null, [
+      crear('td', { text: v.origen }),
+      crear('td', { className: 'num', text: v.unidades }),
+      crear('td', { className: 'num', text: money(v.facturado) }),
+    ])));
+    pintar($('#tabla-ventas'), [
+      encabezado(['Origen', ['Unidades', 'num'], ['Total', 'num']]), cuerpo,
+    ]);
+    feedback($('#reporte-feedback'), filas.length ? 'Totales por origen.' : 'Sin ventas para estos filtros.', true);
+  }
+
+  async function consultarVentas() {
+    const sesion = usuario;
+    const boton = $('#btn-reporte-variedad');
+    if (!esAdmin() || boton.disabled) return;
+    boton.disabled = true;
+    const variables = {};
+    if ($('#reporte-desde').value) variables.desde = $('#reporte-desde').value;
+    if ($('#reporte-hasta').value) variables.hasta = $('#reporte-hasta').value;
+    try {
+      const { reportePorOrigen } = await consultar(REPORTE, variables);
+      if (usuario !== sesion) return;
+      ventas = reportePorOrigen;
+      pintarVentas();
+    } catch (error) {
+      if (usuario !== sesion) return;
+      ventas = null;
+      $('#tabla-ventas').replaceChildren();
+      informarError(sesion, error, $('#reporte-feedback'));
+    } finally {
+      boton.disabled = false;
+    }
   }
 
   /* -------------------------------------------------------------- usuarios */
-  function cargarUsuarios() {
-    api('/admin/usuarios').then(function (resp) {
-      var usuarios = resp.data.usuarios || [];
-      var cuerpo = crear('tbody', null, usuarios.map(function (u) {
-        return crear('tr', null, [
-          crear('td', { text: u.id }),
-          crear('td', { text: u.username }),
-          crear('td', { text: u.nombre }),
-          crear('td', null, [
-            crear('span', { className: 'badge' + (u.rol === 'admin' ? ' badge-admin' : ''), text: u.rol }),
-          ]),
-          crear('td', null, [
-            selector('sel-rol', { 'data-usuario': u.id }, ['cliente', 'mozo', 'barista', 'admin'], u.rol),
-          ]),
-        ]);
-      }));
+  const USUARIOS = { operationName: 'Usuarios', query: 'query Usuarios { usuarios { id usuario rol } }' };
+  const CAMBIAR_ROL = {
+    operationName: 'CambiarRol',
+    query: `mutation CambiarRol($usuarioId: ID!, $rol: Rol!) {
+      cambiarRol(usuarioId: $usuarioId, rol: $rol) { id usuario rol }
+    }`,
+  };
+
+  async function cargarUsuarios() {
+    const sesion = usuario;
+    try {
+      const { usuarios } = await consultar(USUARIOS);
+      if (sesion !== usuario) return;
+      const filas = usuarios.map(u => crear('tr', null, [
+        crear('td', { text: u.id }),
+        crear('td', { text: u.usuario }),
+        crear('td', null, [crear('span', { className: 'badge', text: u.rol })]),
+        crear('td', null, [u.id === sesion.id ? 'Tu cuenta' :
+          selector('sel-rol', { 'data-usuario': u.id, 'aria-label': 'Rol de ' + u.usuario },
+            ['CLIENTE', 'MOZO', 'BARISTA', 'ADMIN'], u.rol)]),
+      ]));
       pintar($('#tabla-usuarios'), [
-        encabezado(['#', 'Usuario', 'Nombre', 'Rol', 'Acciones']),
-        cuerpo,
+        encabezado(['#', 'Usuario', 'Rol', 'Acciones']), crear('tbody', null, filas),
       ]);
-    });
+    } catch (error) {
+      informarError(sesion, error, $('#usuarios-feedback'));
+    }
   }
 
-  function cambiarRol(evento) {
-    var select = evento.target.closest('.sel-rol');
-    if (!select) return;
-    var id = select.getAttribute('data-usuario');
-
-    putJSON('/admin/usuarios/' + id, { rol: select.value }).then(function (resp) {
-      if (!resp.ok) alert('No se pudo actualizar: ' + (resp.data.error || 'error'));
-      cargarUsuarios();
-    });
+  async function cambiarRol(evento) {
+    const select = evento.target.closest('.sel-rol');
+    if (!esAdmin() || !select || select.disabled || select.dataset.usuario === usuario.id) return;
+    const sesion = usuario;
+    const rol = select.closest('tr').querySelector('.badge');
+    select.disabled = true;
+    try {
+      const datos = await consultar(CAMBIAR_ROL, { usuarioId: select.dataset.usuario, rol: select.value });
+      if (sesion !== usuario) return;
+      rol.textContent = datos.cambiarRol.rol;
+      feedback($('#usuarios-feedback'), 'Rol actualizado.', true);
+    } catch (error) {
+      informarError(sesion, error, $('#usuarios-feedback'));
+    } finally {
+      select.value = rol.textContent;
+      select.disabled = false;
+    }
   }
 
   function cambiarPassword(evento) {
@@ -536,29 +570,27 @@ import { consultar } from './graphql.js';
   }
 
   /* ----------------------------------------------------------- herramientas */
-  function probarConexion(evento) {
+  const PROBAR_CONEXION = {
+    operationName: 'ProbarConexion',
+    query: 'mutation ProbarConexion($host: String!) { probarConexion(host: $host) }',
+  };
+
+  async function probarConexion(evento) {
     evento.preventDefault();
-    var salida = $('#salida-conexion');
+    const boton = $('#form-conexion button');
+    if (!esAdmin() || boton.disabled) return;
+    const sesion = usuario;
+    const salida = $('#salida-conexion');
+    boton.disabled = true;
     salida.textContent = 'Probando…';
-
-    postJSON('/admin/probar-conexion', { host: $('#conexion-host').value }).then(function (resp) {
-      if (!resp.ok) {
-        salida.textContent = 'Error: ' + (resp.data.error || 'desconocido');
-        return;
-      }
-      salida.textContent =
-        '$ ' + resp.data.comando + '\n\n' +
-        (resp.data.salida || '') +
-        (resp.data.error ? '\n[stderr]\n' + resp.data.error : '');
-    });
-  }
-
-  function verDiagnostico() {
-    var salida = $('#salida-diagnostico');
-    salida.textContent = 'Cargando…';
-    api('/_diagnostico').then(function (resp) {
-      salida.textContent = JSON.stringify(resp.data, null, 2);
-    });
+    try {
+      const datos = await consultar(PROBAR_CONEXION, { host: $('#conexion-host').value.trim() });
+      if (sesion === usuario) salida.textContent = datos.probarConexion ? 'Conexión exitosa.' : 'Sin respuesta.';
+    } catch (error) {
+      informarError(sesion, error, salida);
+    } finally {
+      boton.disabled = false;
+    }
   }
 
   /* ------------------------------------------------------------------ tabs */
@@ -594,7 +626,7 @@ import { consultar } from './graphql.js';
     $('#btn-reporte-variedad').addEventListener('click', consultarVentas);
     $('#tabla-usuarios').addEventListener('change', cambiarRol);
     $('#form-conexion').addEventListener('submit', probarConexion);
-    $('#btn-diagnostico').addEventListener('click', verDiagnostico);
+    $('#reporte-variedad').addEventListener('change', pintarVentas);
 
     $('#form-login button').disabled = true;
     try {

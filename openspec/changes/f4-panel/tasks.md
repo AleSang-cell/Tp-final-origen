@@ -31,8 +31,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 3. Administración
 
-- [ ] 3.1 Escribir CA-6 a CA-8, comprobar el fallo de los flujos actuales y guardar el commit rojo.
-- [ ] 3.2 Conectar usuarios, cambio de rol, reporte y prueba de conexión del #20. Retirar diagnóstico. Verificar CA-6 a CA-8 sin cambios y guardar el commit verde.
+- [x] 3.1 Escribir CA-6 a CA-8, comprobar el fallo de los flujos actuales y guardar el commit rojo.
+- [x] 3.2 Conectar usuarios, cambio de rol, reporte y prueba de conexión del #20. Retirar diagnóstico. Verificar CA-6 a CA-8 sin cambios y guardar el commit verde.
 
 ## 4. Imágenes
 
