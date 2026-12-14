@@ -289,3 +289,59 @@ it('CA-15: Evita perder valores al editar', async () => {
   await esperar();
   expect(operaciones('ActualizarProducto')[0].variables.input).toMatchObject({ precioBase: 0 });
 });
+
+it('CA-12: Cambia la contraseña de la sesión', async () => {
+  await abrir();
+  const nueva = ' 1234567890 ';
+  for (const valor of ['a'.repeat(11), 'a'.repeat(129)]) {
+    campo('#nueva-password').value = valor;
+    enviar('#form-password');
+    await esperar();
+    expect(campo('#nueva-password').value).toBe(valor);
+  }
+  campo('#nueva-password').value = nueva;
+  respuestas.set('CambiarContrasena', () => rechazo('BAD_USER_INPUT'));
+  enviar('#form-password');
+  await esperar();
+  expect(operaciones('CambiarContrasena').map(p => p.variables)).toEqual([{ nueva }]);
+  expect(campo('#nueva-password').value).toBe(nueva);
+  expect(el('#password-feedback').textContent).toContain('BAD_USER_INPUT');
+  for (const resultado of [false, true]) {
+    respuestas.set('CambiarContrasena', () => ({ data: { cambiarContrasena: resultado } }));
+    enviar('#form-password');
+    await esperar();
+    expect(campo('#nueva-password').value).toBe(resultado ? '' : nueva);
+    expect(el('#vista-panel').hidden).toBe(false);
+    expect(JSON.stringify([localStorage, sessionStorage])).not.toContain(nueva);
+    expect(document.body.textContent).not.toContain(nueva);
+  }
+});
+
+it('CA-13: Comparte el resumen de ventas', async () => {
+  const resumen = { facturado: 17220, pedidos: 2, ticketPromedio: 8610,
+    masVendido: { nombre: 'Pocillo', tipo: 'EXPRESO', unidades: 2 },
+    unidadesPorTipo: [{ tipo: 'EXPRESO', unidades: 2 }, { tipo: 'PASTELERIA', unidades: 1 }] };
+  respuestas.set('ResumenVentas', () => ({ data: { resumenVentas: resumen } }));
+  await abrir();
+  el('[data-vista="reportes"]').click();
+  expect(operaciones('ResumenVentas')).toHaveLength(1);
+  expect(rutas.some(r => r.startsWith('/api/reportes'))).toBe(false);
+  for (const id of ['#kpis', '#kpis-reportes']) {
+    const texto = el(id).textContent;
+    expect(texto).toMatch(/17\.?220/);
+    expect(texto).toMatch(/8\.?610/);
+    expect(texto).toContain('Pocillo');
+    expect(texto).toContain('PASTELERIA');
+  }
+  respuestas.set('ResumenVentas', () => ({ data: { resumenVentas: {
+    facturado: 0, pedidos: 0, ticketPromedio: 0, masVendido: null, unidadesPorTipo: [],
+  } } }));
+  el('#btn-refrescar').click();
+  await esperar();
+  expect(operaciones('ResumenVentas')).toHaveLength(2);
+  for (const id of ['#kpis', '#kpis-reportes']) {
+    expect(el(id).textContent).toContain('0');
+    expect(el(id).textContent).toContain('—');
+    expect(el(id).textContent).not.toMatch(/Pocillo|PASTELERIA|undefined|null/);
+  }
+});
