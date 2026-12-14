@@ -26,25 +26,21 @@
   <div class="wrap">
 
     <!-- ============ LOGIN ============ -->
-    <section class="card login-card" id="vista-login">
+    <section class="card login-card" id="vista-login" hidden>
       <h1>Iniciar sesión</h1>
       <p class="muted">Acceso al panel de la cafetería.</p>
       <form id="form-login" novalidate>
         <label class="field">
           <span>Usuario</span>
-          <input type="text" id="login-usuario" name="username" required placeholder="admin">
+          <input type="text" id="login-usuario" name="username" autocomplete="username" required placeholder="admin">
         </label>
         <label class="field">
           <span>Contraseña</span>
-          <input type="password" id="login-password" name="password" required placeholder="••••••••">
+          <input type="password" id="login-password" name="password" autocomplete="current-password" required placeholder="••••••••">
         </label>
         <button type="submit" class="btn btn-primary btn-block">Entrar</button>
         <p class="form-feedback" id="login-feedback"></p>
       </form>
-      <p class="muted small">
-        <strong>Usuarios de prueba:</strong> admin/admin ·
-        valentina/origen2024 · barista/cafe123 · mozo/mozo123 · cliente/cliente
-      </p>
     </section>
 
     <!-- ============ PANEL ============ -->
@@ -58,6 +54,7 @@
         </div>
       </div>
 
+      <p id="panel-feedback" class="form-feedback" role="alert"></p>
       <nav class="tabs" id="tabs">
         <button class="tab is-active" data-vista="resumen">Resumen</button>
         <button class="tab" data-vista="pedidos">Pedidos</button>
@@ -207,6 +204,6 @@
   </div>
 </main>
 
-<script src="/js/admin.js"></script>
+<script type="module" src="/js/admin.js"></script>
 </body>
 </html>

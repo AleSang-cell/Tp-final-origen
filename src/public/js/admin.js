@@ -1,6 +1,8 @@
 /* =============================================================================
    Cafetería Origen — lógica del panel de administración
    ============================================================================= */
+import { consultar } from './graphql.js';
+
 (function () {
   'use strict';
 
@@ -156,52 +158,95 @@
   }
 
   /* ------------------------------------------------------------------ login */
-  function iniciarSesion(evento) {
+  const YO = { operationName: 'SesionPanel', query: 'query SesionPanel { yo { id usuario rol } }' };
+  const LOGIN = {
+    operationName: 'Login',
+    query: `mutation Login($usuario: String!, $contrasena: String!) {
+      login(usuario: $usuario, contrasena: $contrasena) { id usuario rol }
+    }`,
+  };
+  const LOGOUT = { operationName: 'Logout', query: 'mutation Logout { logout }' };
+  const esAdmin = () => usuario?.rol === 'ADMIN';
+  const puedeCambiar = () => esAdmin() || usuario?.rol === 'BARISTA';
+
+  function mostrarIngreso(mensaje = '') {
+    usuario = null;
+    tokenCsrf = null;
+    productosCache = {};
+    $('#vista-login').hidden = false;
+    $('#vista-panel').hidden = true;
+    $('#admin-user').replaceChildren();
+    $('#panel-bienvenida').textContent = 'Panel';
+    $$('form').forEach(form => form.reset());
+    $('#producto-id').value = '';
+    $$('table, .kpi-grid, .form-feedback, .output').forEach(nodo => nodo.replaceChildren());
+    feedback($('#login-feedback'), mensaje, false);
+  }
+
+  // Si se cerró la sesión durante una consulta, su respuesta ya no pertenece a esta vista.
+  function informarError(sesion, error, caja) {
+    if (sesion !== usuario) return;
+    const vencida = error.status === 401 ||
+      error.errores?.some(e => e.extensions?.code === 'UNAUTHENTICATED');
+    if (vencida) mostrarIngreso(error.message);
+    else feedback(caja, error.message, false);
+  }
+
+  async function iniciarSesion(evento) {
     evento.preventDefault();
-    var caja = $('#login-feedback');
-    caja.className = 'form-feedback';
-
-    postJSON('/auth/login', {
-      username: $('#login-usuario').value,
-      password: $('#login-password').value,
-    }).then(function (resp) {
-      if (!resp.ok) {
-        feedback(caja, 'No pudimos iniciar sesión: ' + (resp.data.error || 'error desconocido'), false);
-        return;
-      }
-      // Sesión nueva → token anti-CSRF nuevo: se descarta el anterior.
-      tokenCsrf = null;
-      usuario = resp.data.usuario;
-      mostrarPanel();
-    });
+    const boton = $('#form-login button');
+    if (boton.disabled) return;
+    boton.disabled = true;
+    try {
+      const { login } = await consultar(LOGIN, {
+        usuario: $('#login-usuario').value.trim(),
+        contrasena: $('#login-password').value,
+      });
+      mostrarPanel(login);
+    } catch (error) {
+      feedback($('#login-feedback'), error.message, false);
+    } finally {
+      $('#login-password').value = '';
+      boton.disabled = false;
+    }
   }
 
-  function cerrarSesion() {
-    postJSON('/auth/logout', {}).then(function () {
-      tokenCsrf = null;
-      usuario = null;
-      $('#vista-login').hidden = false;
-      $('#vista-panel').hidden = true;
-      $('#admin-user').replaceChildren();
-    });
+  async function cerrarSesion() {
+    const sesion = usuario;
+    $('#btn-logout').disabled = true;
+    try {
+      const { logout } = await consultar(LOGOUT);
+      if (!logout) throw new Error('No se pudo cerrar la sesión.');
+      if (sesion === usuario) mostrarIngreso();
+    } catch (error) {
+      informarError(sesion, error, $('#panel-feedback'));
+    } finally {
+      $('#btn-logout').disabled = false;
+    }
   }
 
-  function mostrarPanel() {
+  function mostrarPanel(persona) {
+    if (!persona) return mostrarIngreso();
+    if (!['ADMIN', 'BARISTA', 'MOZO'].includes(persona.rol)) {
+      return mostrarIngreso('Tu cuenta no tiene acceso al panel.');
+    }
+    usuario = persona;
+    tokenCsrf = null;
     $('#vista-login').hidden = true;
     $('#vista-panel').hidden = false;
-    $('#admin-user').replaceChildren(
-      'Sesión de ',
-      crear('strong', { text: usuario.nombre }),
-      ' · rol: ',
-      crear('strong', { text: usuario.rol })
-    );
-    $('#panel-bienvenida').textContent = 'Hola, ' + usuario.nombre;
+    $('#admin-user').textContent = persona.usuario + ' · ' + persona.rol;
+    $('#panel-bienvenida').textContent = 'Hola, ' + persona.usuario;
+    $$('.tab').forEach(tab => { tab.hidden = !esAdmin() && tab.dataset.vista !== 'pedidos'; });
+    const vista = new URLSearchParams(window.location.search).get('vista');
+    mostrarVista(VISTAS.includes(vista) ? vista : 'resumen');
     cargarTodo();
   }
 
   function cargarTodo() {
-    cargarResumen();
+    if (!usuario) return;
     cargarPedidos();
+    if (!esAdmin()) return;
+    cargarResumen();
     cargarProductos();
     cargarReportes();
     cargarUsuarios();
@@ -261,24 +306,36 @@
     return [encabezado(columnas), cuerpo];
   }
 
-  function cargarPedidos() {
-    api('/pedidos').then(function (resp) {
-      var pedidos = resp.data.pedidos || [];
-      pintar($('#tabla-pedidos'), tablaPedidos(pedidos, true));
-      pintar($('#tabla-ultimos'), tablaPedidos(pedidos.slice(0, 5), false));
-    });
+  // TP4 hasta que estén integrados pedidos y cambiarEstadoPedido.
+  async function cargarPedidos() {
+    const sesion = usuario;
+    if (!sesion) return;
+    try {
+      const resp = await api('/pedidos');
+      if (usuario !== sesion) return;
+      if (!resp.ok) throw Object.assign(new Error(resp.data.error || 'No se pudieron cargar los pedidos.'), { status: resp.status });
+      const pedidos = resp.data.pedidos || [];
+      pintar($('#tabla-pedidos'), tablaPedidos(pedidos, puedeCambiar()));
+      if (esAdmin()) pintar($('#tabla-ultimos'), tablaPedidos(pedidos.slice(0, 5), false));
+    } catch (error) {
+      informarError(sesion, error, $('#panel-feedback'));
+    }
   }
 
-  function cambiarEstado(evento) {
-    var select = evento.target.closest('.sel-estado');
-    if (!select) return;
-    var id = select.getAttribute('data-pedido');
-    patchJSON('/pedidos/' + id + '/estado', { estado: select.value }).then(function (resp) {
-      if (!resp.ok) {
-        alert('No se pudo cambiar el estado: ' + (resp.data.error || 'error'));
-      }
-      cargarPedidos();
-    });
+  async function cambiarEstado(evento) {
+    const select = evento.target.closest('.sel-estado');
+    if (!select || select.disabled || !puedeCambiar()) return;
+    const sesion = usuario;
+    select.disabled = true;
+    try {
+      const resp = await patchJSON('/pedidos/' + select.dataset.pedido + '/estado', { estado: select.value });
+      if (!resp.ok) throw Object.assign(new Error(resp.data.error || 'No se pudo cambiar el estado.'), { status: resp.status });
+    } catch (error) {
+      informarError(sesion, error, $('#panel-feedback'));
+    } finally {
+      select.disabled = false;
+      if (usuario === sesion) cargarPedidos();
+    }
   }
 
   /* ------------------------------------------------------------- productos */
@@ -507,6 +564,7 @@
   /* ------------------------------------------------------------------ tabs */
   /** Activa la pestaña y el panel de la vista indicada. */
   function mostrarVista(vista) {
+    if (!esAdmin()) vista = 'pedidos';
     $$('.tab').forEach(function (t) {
       t.classList.toggle('is-active', t.getAttribute('data-vista') === vista);
     });
@@ -522,15 +580,7 @@
   }
 
   /* ------------------------------------------------------------------ init */
-  function init() {
-    // ?vista= viene de la URL (la controla quien arma el link): sólo se usa si
-    // está en la lista blanca de pestañas, y nunca se inserta en la página.
-    var params = new URLSearchParams(window.location.search);
-    var objetivo = params.get('vista');
-    if (objetivo && VISTAS.indexOf(objetivo) !== -1) {
-      mostrarVista(objetivo);
-    }
-
+  async function init() {
     $('#form-login').addEventListener('submit', iniciarSesion);
     $('#btn-logout').addEventListener('click', cerrarSesion);
     $('#btn-refrescar').addEventListener('click', cargarTodo);
@@ -546,13 +596,14 @@
     $('#form-conexion').addEventListener('submit', probarConexion);
     $('#btn-diagnostico').addEventListener('click', verDiagnostico);
 
-    // ¿Ya hay sesión?
-    api('/auth/yo').then(function (resp) {
-      if (resp.ok) {
-        usuario = resp.data.usuario;
-        mostrarPanel();
-      }
-    });
+    $('#form-login button').disabled = true;
+    try {
+      mostrarPanel((await consultar(YO)).yo);
+    } catch (error) {
+      mostrarIngreso(error.message);
+    } finally {
+      $('#form-login button').disabled = false;
+    }
   }
 
   if (document.readyState === 'loading') {

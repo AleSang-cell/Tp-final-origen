@@ -2,7 +2,7 @@
 
 ## 1. Aprobación y dependencias
 
-- [ ] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-panel` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-panel`. Iniciar por CA-1, CA-2 y CA-6 a CA-10. CA-11 a CA-15 dependen del merge de #26. CA-3 a CA-5 dependen de los resolvers de Kloster. Ambos bloques pendientes son independientes.
+- [x] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-panel` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-panel`. Iniciar por CA-1, CA-2 y CA-6 a CA-10. CA-11 a CA-15 dependen del merge de #26. CA-3 a CA-5 dependen de los resolvers de Kloster. Ambos bloques pendientes son independientes.
 
 | Criterio | Nombre del test | Archivo |
 | --- | --- | --- |
@@ -26,8 +26,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 2. Sesión y navegación
 
-- [ ] 2.1 Escribir CA-1 y CA-2 con Vitest y jsdom, aislando la carga de pedidos para probar el ingreso y la navegación sin depender de Kloster. Comprobar el fallo esperado y guardar el commit rojo.
-- [ ] 2.2 Usar `yo`, `login` y `logout` del #17 mediante el cliente #14. Verificar CA-1 y CA-2 sin cambios y guardar el commit verde.
+- [x] 2.1 Escribir CA-1 y CA-2 con Vitest y jsdom, aislando la carga de pedidos para probar el ingreso y la navegación sin depender de Kloster. Comprobar el fallo esperado y guardar el commit rojo.
+- [x] 2.2 Usar `yo`, `login` y `logout` del #17 mediante el cliente #14. Verificar CA-1 y CA-2 sin cambios y guardar el commit verde.
 
 ## 3. Administración
 
