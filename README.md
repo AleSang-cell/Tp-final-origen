@@ -10,7 +10,7 @@ Trabajo final de **Programación IV (UTN FRBB)**. Valentina abrió una cafeterí
 | Levantar el proyecto | Alejo | El arranque REST está documentado abajo. Pendiente el arranque con GraphQL. |
 | Pruebas | Alejo | Abajo están los comandos funcionales, de seguridad y del checklist del TP4. Su validación en la base del final está pendiente. Pendientes los comandos de pruebas unitarias y de integración con Vitest, seguridad GraphQL y E2E con Playwright. |
 | Esquema SDL final | Gian | `src/graphql/schema.graphql` (contrato congelado). Los tipos de TypeScript se generan con `npm run codegen` en `src/graphql/generado.ts`, que no se versiona. |
-| Ejemplos de operaciones de pedidos | Kloster | `crearPedido` en [docs/operaciones/pedidos.md](docs/operaciones/pedidos.md). Pendientes `pedido`, `pedidos` y `cambiarEstadoPedido`, que todavía no están implementadas. |
+| Ejemplos de operaciones de pedidos | Kloster | `crearPedido` y `pedido` en [docs/operaciones/pedidos.md](docs/operaciones/pedidos.md). Pendientes `pedidos` y `cambiarEstadoPedido`, que todavía no están implementadas. |
 | Ejemplos de operaciones de catálogo, sesión y administración | Gian | Catálogo, sesión, reseñas, administración y subida de imágenes en [docs/operaciones/catalogo-sesion-admin.md](docs/operaciones/catalogo-sesion-admin.md), con variables, respuestas y errores. Las operaciones del panel se suman con `f2-panel`. |
 | Video de entrega | Kloster | Pendiente el enlace. |
 

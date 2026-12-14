@@ -219,3 +219,9 @@ export async function productoDeItem(productoId: number): Promise<ProductoConPre
   const producto = await buscarProducto(productoId);
   return { ...producto, precio: calcularPrecio(producto) };
 }
+
+/** Fila de un pedido para seguirlo por id (spec f1-pedidos-seguir), o null. */
+export async function obtenerParaSeguimiento(id: number): Promise<Pedido | null> {
+  const { rows } = await db.query<Pedido>('SELECT * FROM pedidos WHERE id = $1', [id]);
+  return rows[0] ?? null;
+}

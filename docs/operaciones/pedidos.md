@@ -65,3 +65,38 @@ Errores (`extensions.code`: `BAD_USER_INPUT`):
 | Uno de los productos del pedido no existe | `productoId` inexistente o no numérico |
 
 Con una base de Docker creada antes de la tabla `mesas`, hay que recrearla con `docker compose down -v` y `docker compose up -d --build` (borra los datos).
+
+## `pedido`
+
+Pública: conocer el id alcanza.
+
+```graphql
+query SeguirPedido($id: ID!) {
+  pedido(id: $id) {
+    estado
+    total
+    items { cantidad subtotal producto { nombre precio } }
+  }
+}
+```
+
+Variables: `{ "id": "31" }`
+
+Respuesta:
+
+```json
+{
+  "data": {
+    "pedido": {
+      "estado": "PENDIENTE",
+      "total": 17220,
+      "items": [
+        { "cantidad": 2, "subtotal": 14720, "producto": { "nombre": "Espresso Mediano Colombia", "precio": 7360 } },
+        { "cantidad": 1, "subtotal": 2500, "producto": { "nombre": "Muffin de chocolate", "precio": 2500 } }
+      ]
+    }
+  }
+}
+```
+
+Si el pedido no existe, o el id no es un número, `pedido` vale `null` y no hay `errors`.
