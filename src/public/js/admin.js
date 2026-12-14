@@ -128,14 +128,6 @@ import { consultar, subirImagen } from './graphql.js';
     });
   }
 
-  function postJSON(url, cuerpo) {
-    return api(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cuerpo || {}),
-    });
-  }
-
   function patchJSON(url, cuerpo) {
     return api(url, {
       method: 'PATCH',
@@ -241,35 +233,43 @@ import { consultar, subirImagen } from './graphql.js';
     if (!esAdmin()) return;
     cargarResumen();
     cargarProductos();
-    cargarReportes();
     cargarUsuarios();
   }
 
   /* ---------------------------------------------------------------- resumen */
-  function cargarResumen() {
-    api('/reportes/facturacion').then(function (f) {
-      api('/reportes/mas-vendido').then(function (m) {
-        api('/reportes/cantidad-vendida').then(function (c) {
-          var mas = m.data.producto;
-          var kpis = [
-            { label: 'Facturación total', value: money(f.data.facturado) },
-            { label: 'Pedidos registrados', value: f.data.pedidos },
-            {
-              label: 'Producto más vendido',
-              value: mas ? mas.nombre : '—',
-            },
-            {
-              label: 'Unidades por tipo',
-              value: Object.keys(c.data.cantidadVendida || {})
-                .map(function (k) { return k + ': ' + c.data.cantidadVendida[k]; })
-                .join(' · ') || '—',
-            },
-          ];
+  const RESUMEN = {
+    operationName: 'ResumenVentas',
+    query: `query ResumenVentas {
+      resumenVentas {
+        facturado pedidos ticketPromedio
+        masVendido { nombre tipo unidades }
+        unidadesPorTipo { tipo unidades }
+      }
+    }`,
+  };
+  let versionResumen = 0;
 
-          pintarKpis($('#kpis'), kpis);
-        });
-      });
-    });
+  async function cargarResumen() {
+    const sesion = usuario;
+    const version = ++versionResumen;
+    const vistas = [$('#kpis'), $('#kpis-reportes')];
+    try {
+      const { resumenVentas: resumen } = await consultar(RESUMEN);
+      if (sesion !== usuario || version !== versionResumen) return;
+      const mas = resumen.masVendido;
+      const kpis = [
+        { label: 'Facturación', value: money(resumen.facturado) },
+        { label: 'Pedidos registrados', value: resumen.pedidos },
+        { label: 'Ticket promedio', value: money(resumen.ticketPromedio) },
+        { label: 'Más vendido', value: mas ? `${mas.nombre} · ${mas.tipo} (${mas.unidades})` : '—' },
+        ...resumen.unidadesPorTipo.map(fila => ({ label: 'Unidades de ' + fila.tipo, value: fila.unidades })),
+      ];
+      vistas.forEach(vista => pintarKpis(vista, kpis));
+    } catch (error) {
+      if (sesion !== usuario || version !== versionResumen) return;
+      vistas.forEach(vista => vista.replaceChildren(vacio(error.message)));
+      informarError(sesion, error, $('#panel-feedback'));
+    }
   }
 
   /* --------------------------------------------------------------- pedidos */
@@ -514,23 +514,6 @@ import { consultar, subirImagen } from './graphql.js';
   }
 
   /* -------------------------------------------------------------- reportes */
-  function cargarReportes() {
-    api('/reportes/facturacion').then(function (f) {
-      api('/reportes/ticket-promedio').then(function (t) {
-        api('/reportes/mas-vendido').then(function (m) {
-          var mas = m.data.producto;
-          var kpis = [
-            { label: 'Facturación', value: money(f.data.facturado) },
-            { label: 'Pedidos', value: f.data.pedidos },
-            { label: 'Ticket promedio', value: money(t.data.promedio) },
-            { label: 'Más vendido', value: mas ? mas.nombre + ' (' + mas.unidades + ')' : '—' },
-          ];
-          pintarKpis($('#kpis-reportes'), kpis);
-        });
-      });
-    });
-  }
-
   const REPORTE = {
     operationName: 'Reporte',
     query: `query Reporte($desde: String, $hasta: String) {
@@ -626,17 +609,34 @@ import { consultar, subirImagen } from './graphql.js';
     }
   }
 
-  function cambiarPassword(evento) {
+  const CAMBIAR_CONTRASENA = {
+    operationName: 'CambiarContrasena',
+    query: 'mutation CambiarContrasena($nueva: String!) { cambiarContrasena(nueva: $nueva) }',
+  };
+
+  async function cambiarPassword(evento) {
     evento.preventDefault();
-    var caja = $('#password-feedback');
-    postJSON('/admin/cambiar-contrasena', { nueva: $('#nueva-password').value }).then(function (resp) {
-      if (!resp.ok) {
-        feedback(caja, 'No se pudo cambiar: ' + (resp.data.error || 'error desconocido'), false);
-        return;
-      }
+    const sesion = usuario;
+    const boton = $('#form-password button');
+    if (!esAdmin() || boton.disabled) return;
+    const caja = $('#password-feedback');
+    const campo = $('#nueva-password');
+    const nueva = campo.value;
+    if (nueva.length < 12 || nueva.length > 128) {
+      return feedback(caja, 'Usá entre 12 y 128 caracteres, incluidos los espacios.', false);
+    }
+    boton.disabled = true;
+    try {
+      const { cambiarContrasena } = await consultar(CAMBIAR_CONTRASENA, { nueva });
+      if (sesion !== usuario) return;
+      if (!cambiarContrasena) throw new Error('No se pudo actualizar la contraseña.');
+      campo.value = '';
       feedback(caja, 'Contraseña actualizada.', true);
-      $('#nueva-password').value = '';
-    });
+    } catch (error) {
+      informarError(sesion, error, caja);
+    } finally {
+      boton.disabled = false;
+    }
   }
 
   /* ----------------------------------------------------------- herramientas */

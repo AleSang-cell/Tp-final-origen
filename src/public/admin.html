@@ -183,7 +183,7 @@
         <div class="card">
           <h3>Cambiar mi contraseña</h3>
           <form id="form-password" novalidate>
-            <label class="field"><span>Nueva contraseña</span><input type="password" id="nueva-password" required></label>
+            <label class="field"><span>Nueva contraseña (12 a 128 caracteres)</span><input type="password" id="nueva-password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
             <button type="submit" class="btn btn-primary">Actualizar contraseña</button>
             <p class="form-feedback" id="password-feedback"></p>
           </form>
