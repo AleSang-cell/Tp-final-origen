@@ -28,8 +28,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 - [x] 3.1 Escribir CA-7 y CA-8. Verificar el fallo de recuperación de sesión e ingreso y guardar el commit rojo.
 - [x] 3.2 Integrar `yo`, `login` y `logout` (#17). Verificar CA-7 y CA-8 sin cambios y guardar el commit verde.
-- [ ] 3.3 Escribir CA-9 y CA-10. Verificar el fallo del listado o publicación por GraphQL y guardar el commit rojo.
-- [ ] 3.4 Integrar `resenas` y `crearResena` (#18). Verificar CA-9 y CA-10 sin cambios y guardar el commit verde.
+- [x] 3.3 Escribir CA-9 y CA-10. Verificar el fallo del listado o publicación por GraphQL y guardar el commit rojo.
+- [x] 3.4 Integrar `resenas` y `crearResena` (#18). Verificar CA-9 y CA-10 sin cambios y guardar el commit verde.
 
 ## 4. Carrito, alta y seguimiento
 
@@ -39,4 +39,4 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 5. Integración
 
-- [ ] 5.1 En cada PR, correr Vitest sobre los criterios implementados y probar los flujos correspondientes contra la API real. Registrar los criterios, los commits rojo y verde y los resultados para Alejo. Repetir los tests después de cualquier refactor.
+- [x] 5.1 En cada PR, correr Vitest sobre los criterios implementados y probar los flujos correspondientes contra la API real. Registrar los criterios, los commits rojo y verde y los resultados para Alejo. Repetir los tests después de cualquier refactor.

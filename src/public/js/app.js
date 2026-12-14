@@ -376,52 +376,74 @@ import { consultar } from './graphql.js';
   }
 
   /* --------------------------------------------------------------- reseñas */
-  function cargarReseñas() {
-    return api('/comentarios').then(function (resp) {
-      var cont = $('#lista-resenas');
-      if (!resp.ok || !resp.data.comentarios || resp.data.comentarios.length === 0) {
+  const RESENAS = {
+    operationName: 'Resenas',
+    query: 'query Resenas { resenas { autor texto puntaje } }',
+  };
+  const CREAR_RESENA = {
+    operationName: 'CrearResena',
+    query: `mutation CrearResena($texto: String!, $puntaje: Int!) {
+      crearResena(texto: $texto, puntaje: $puntaje) { id }
+    }`,
+  };
+  let versionResenas = 0;
+
+  async function cargarReseñas() {
+    const cont = $('#lista-resenas');
+    const version = ++versionResenas;
+    try {
+      const { resenas } = await consultar(RESENAS);
+      if (version !== versionResenas) return;
+      if (!resenas.length) {
         cont.replaceChildren(vacio('Todavía no hay reseñas. ¡Sé el primero!'));
         return;
       }
-      // Autor y texto vienen de la base y los escribió cualquier visitante:
-      // se insertan como texto para que no se ejecuten (XSS almacenado).
-      cont.replaceChildren.apply(cont, resp.data.comentarios.map(function (c) {
-        var estrellas = '';
-        var i;
-        for (i = 0; i < Number(c.calificacion || 0); i++) estrellas += '★';
-        return crear('article', { className: 'review' }, [
+      cont.replaceChildren(...resenas.slice(0, 50).map(c =>
+        crear('article', { className: 'review' }, [
           crear('div', { className: 'review-head' }, [
             crear('span', { className: 'review-author', text: c.autor }),
-            crear('span', { className: 'review-stars', text: estrellas }),
+            crear('span', { className: 'review-stars', text: '★'.repeat(c.puntaje) }),
           ]),
           crear('p', { className: 'review-text', text: c.texto }),
-        ]);
-      }));
-    });
+        ])
+      ));
+    } catch (error) {
+      if (version === versionResenas) cont.replaceChildren(vacio(error.message));
+    }
   }
 
-  function enviarReseña(evento) {
+  async function enviarReseña(evento) {
     evento.preventDefault();
-    if (!estado.persona) return;
-    var feedback = $('#resena-feedback');
-    feedback.className = 'form-feedback';
-    feedback.textContent = 'Publicando…';
+    const boton = $('#form-resena button');
+    if (!estado.persona || boton.disabled) return;
+    const feedback = $('#resena-feedback');
+    const texto = $('#resena-texto').value.trim();
+    const puntaje = Number($('#resena-calificacion').value);
+    feedback.className = 'form-feedback is-error';
+    if (!texto || texto.length > 500 || !Number.isInteger(puntaje) || puntaje < 1 || puntaje > 5) {
+      feedback.textContent = 'Escribí de 1 a 500 caracteres y elegí de 1 a 5 estrellas.';
+      return;
+    }
 
-    postJSON('/comentarios', {
-      autor: estado.persona.usuario,
-      texto: $('#resena-texto').value,
-      calificacion: Number($('#resena-calificacion').value),
-    }).then(function (resp) {
-      if (!resp.ok) {
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No se pudo publicar: ' + (resp.data.error || 'error desconocido');
-        return;
-      }
+    boton.disabled = true;
+    $('#salir').disabled = true;
+    feedback.textContent = 'Publicando…';
+    try {
+      await consultar(CREAR_RESENA, { texto, puntaje });
       feedback.className = 'form-feedback is-ok';
       feedback.textContent = '¡Gracias por tu reseña!';
       $('#form-resena').reset();
       cargarReseñas();
-    });
+    } catch (error) {
+      if (error.errores?.some(e => e.extensions?.code === 'UNAUTHENTICATED') || error.status === 401) {
+        mostrarSesion(null);
+        $('#usuario').focus();
+      }
+      feedback.textContent = error.message;
+    } finally {
+      boton.disabled = !estado.persona;
+      $('#salir').disabled = false;
+    }
   }
 
   /* ------------------------------------------------------------- listeners */
