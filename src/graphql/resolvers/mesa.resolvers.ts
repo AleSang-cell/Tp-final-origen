@@ -1,11 +1,16 @@
+import * as mesas from '../../services/mesas.service';
+import type { PedidoResolvers } from '../generado';
 import type { ResolversDeDominio } from './tipos';
 
 /**
  * Resolvers del dominio "mesa".
- * Dueño: Kloster (Fase 1).
+ * Dueño: Kloster (Fase 1). Specs: openspec/changes/f1-pedidos-crear y f1-falla-30
  *
- * Exporta sus pedazos de Query, Mutation y de sus tipos, por ejemplo:
- *   { Query: { ... }, Mutation: { ... }, Pedido: { mesa: ... } }
- * El índice (index.ts) los une: no hace falta tocarlo.
+ * Mesa.pedidos se agrega junto con su control de rol (f1-falla-30).
  */
-export const resolversMesa: ResolversDeDominio = {};
+
+const Pedido: Pick<PedidoResolvers, 'mesa'> = {
+  mesa: (padre) => (padre.mesa_id ? mesas.obtenerPorId(padre.mesa_id) : null),
+};
+
+export const resolversMesa: ResolversDeDominio = { Pedido };
