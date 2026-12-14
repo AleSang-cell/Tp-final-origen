@@ -169,11 +169,30 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
 **Responsable** — Kloster.
 
-- Qué es — Pendiente.
-- Cómo se observó y evidencia — Pendiente.
-- Cómo se corrigió — Pendiente.
-- Test que la cubre — Pendiente.
-- Qué cambiaríamos en un proyecto real — Pendiente.
+- **Qué es** — Falta de autorización en un campo anidado. `pedido(id)` es público para que cada cliente siga su pedido, y devuelve `mesa`. Si `Mesa.pedidos` no controla el rol, desde esa consulta pública se llega a los pedidos de todas las personas que usaron la mesa. Controlar solo la query raíz `pedidos` no alcanza.
+- **Cómo se observó y evidencia** — En localhost, con Docker y PostgreSQL 16, sin ninguna sesión. Se crearon dos pedidos en la mesa 4 (ids 1 y 2) y con el id 2 se ejecutó:
+
+  ```graphql
+  query { pedido(id: 2) { mesa { numero pedidos { id estado total items { cantidad producto { nombre } } } } } }
+  ```
+
+  La respuesta antes del arreglo incluyó el pedido 1, de otra persona:
+
+  ```json
+  {"data":{"pedido":{"mesa":{"numero":4,"pedidos":[
+    {"id":"1","estado":"PENDIENTE","total":5020,"items":[{"cantidad":1,"producto":{"nombre":"Espresso Pocillo Brasil"}}]},
+    {"id":"2","estado":"PENDIENTE","total":6280,"items":[{"cantidad":1,"producto":{"nombre":"Espresso Mediano Brasil"}}]}]}}}}
+  ```
+
+  La misma consulta después del arreglo:
+
+  ```json
+  {"errors":[{"message":"Necesitás iniciar sesión.","path":["pedido","mesa","pedidos"],"extensions":{"code":"UNAUTHENTICATED"}}],"data":{"pedido":{"mesa":null}}}
+  ```
+
+- **Cómo se corrigió** — El resolver de `Mesa.pedidos` exige rol BARISTA, MOZO o ADMIN antes de llamar al DataLoader (`src/graphql/resolvers/mesa.resolvers.ts`). El control está en el campo, así que vale para cualquier camino y cualquier alias. `Pedido.mesa { numero }` sigue siendo público.
+- **Test que la cubre** — `tests/seguridad/falla-30.test.ts`: anónimo, cliente, personal, alias y número de mesa.
+- **Qué cambiaríamos en un proyecto real** — `pedido(id)` sigue siendo público y los ids son correlativos: probando números se puede leer un pedido ajeno de a uno. Usaríamos identificadores no adivinables o un token de seguimiento por pedido.
 
 ## Falla 31
 

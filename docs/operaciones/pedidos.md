@@ -65,3 +65,74 @@ Errores (`extensions.code`: `BAD_USER_INPUT`):
 | Uno de los productos del pedido no existe | `productoId` inexistente o no numérico |
 
 Con una base de Docker creada antes de la tabla `mesas`, hay que recrearla con `docker compose down -v` y `docker compose up -d --build` (borra los datos).
+
+## `pedido`
+
+Pública: conocer el id alcanza.
+
+```graphql
+query SeguirPedido($id: ID!) {
+  pedido(id: $id) {
+    estado
+    total
+    items { cantidad subtotal producto { nombre precio } }
+  }
+}
+```
+
+Variables: `{ "id": "31" }`
+
+Respuesta:
+
+```json
+{
+  "data": {
+    "pedido": {
+      "estado": "PENDIENTE",
+      "total": 17220,
+      "items": [
+        { "cantidad": 2, "subtotal": 14720, "producto": { "nombre": "Espresso Mediano Colombia", "precio": 7360 } },
+        { "cantidad": 1, "subtotal": 2500, "producto": { "nombre": "Muffin de chocolate", "precio": 2500 } }
+      ]
+    }
+  }
+}
+```
+
+Si el pedido no existe, o el id no es un número, `pedido` vale `null` y no hay `errors`.
+
+## `pedidos`
+
+La cola de la barra: solo BARISTA, MOZO y ADMIN, con la cookie de sesión. Del pedido más antiguo al más nuevo.
+
+```graphql
+query Barra {
+  pendientes: pedidos(estado: PENDIENTE) { id estado mesa { numero } items { cantidad producto { nombre } } }
+  enPreparacion: pedidos(estado: EN_PREPARACION) { id estado mesa { numero } items { cantidad producto { nombre } } }
+}
+```
+
+Filtros opcionales: `estado`, `mesaId` (número de mesa) y `limite` (1 a 50; 50 por defecto).
+
+## `cambiarEstadoPedido`
+
+Solo BARISTA y ADMIN.
+
+```graphql
+mutation CambiarEstado($id: ID!, $estado: EstadoPedido!) {
+  cambiarEstadoPedido(id: $id, estado: $estado) { id estado }
+}
+```
+
+Variables: `{ "id": "31", "estado": "EN_PREPARACION" }`
+
+Respuesta: `{ "data": { "cambiarEstadoPedido": { "id": "31", "estado": "EN_PREPARACION" } } }`
+
+Transiciones: `PENDIENTE → EN_PREPARACION → LISTO → ENTREGADO`, y `CANCELADO` solo desde `PENDIENTE`.
+
+| `extensions.code` | `message` | Cuándo |
+| --- | --- | --- |
+| `BAD_USER_INPUT` | El pedido no puede pasar a ese estado | Transición no permitida |
+| `BAD_USER_INPUT` | El límite debe estar entre 1 y 50 | `limite` fuera de rango |
+| `NOT_FOUND` | El pedido no existe | Id inexistente |
+| `UNAUTHENTICATED` / `FORBIDDEN` | — | Sin sesión o con un rol que no alcanza |
