@@ -13,6 +13,9 @@ export const MENSAJES_PEDIDOS = {
   ITEMS: 'El pedido debe tener entre 1 y 20 ítems',
   MESA: 'La mesa indicada no existe',
   PRODUCTO: 'Uno de los productos del pedido no existe',
+  LIMITE: 'El límite debe estar entre 1 y 50',
+  NO_EXISTE: 'El pedido no existe',
+  TRANSICION: 'El pedido no puede pasar a ese estado',
 } as const;
 
 const itemSchema = z.object({
@@ -31,3 +34,12 @@ export const nuevoPedidoSchema = z.object({
 });
 
 export type NuevoPedidoValidado = z.output<typeof nuevoPedidoSchema>;
+
+/** Máximo de pedidos por lista (parte de la falla 28). */
+export const limiteSchema = z
+  .number()
+  .int(MENSAJES_PEDIDOS.LIMITE)
+  .min(1, MENSAJES_PEDIDOS.LIMITE)
+  .max(50, MENSAJES_PEDIDOS.LIMITE)
+  .nullish()
+  .transform((limite) => limite ?? 50);

@@ -1,4 +1,6 @@
 import * as pedidos from '../../services/pedidos.service';
+import { requiereRol } from '../autorizacion';
+import { noEncontrado } from '../errores';
 import type {
   ItemPedidoResolvers,
   MutationResolvers,
@@ -6,21 +8,37 @@ import type {
   QueryResolvers,
 } from '../generado';
 import { validar } from '../validar';
-import { nuevoPedidoSchema } from '../validaciones/pedidos';
+import { limiteSchema, MENSAJES_PEDIDOS, nuevoPedidoSchema } from '../validaciones/pedidos';
 import type { ResolversDeDominio } from './tipos';
 
 /**
  * Resolvers del dominio "pedido".
- * Dueño: Kloster (Fase 1). Specs: openspec/changes/f1-pedidos-crear y f1-pedidos-seguir
+ * Dueño: Kloster (Fase 1). Specs: openspec/changes/f1-pedidos-crear, f1-pedidos-seguir y f1-cola-barra
  */
 
-const Query: Pick<QueryResolvers, 'pedido'> = {
+const Query: Pick<QueryResolvers, 'pedido' | 'pedidos'> = {
+  /** La cola de la barra, solo para el personal. El rol se controla primero. */
+  pedidos: (_padre, args, ctx) => {
+    requiereRol(ctx, 'barista', 'mozo', 'admin');
+    return pedidos.listarCola({
+      estado: args.estado ?? null,
+      mesaId: args.mesaId ?? null,
+      limite: validar(limiteSchema, args.limite),
+    });
+  },
+
   /** Público a propósito: conocer el id alcanza. Un id mal formado no llega a la base. */
   pedido: (_padre, { id }) =>
     /^\d{1,9}$/.test(id) ? pedidos.obtenerParaSeguimiento(Number(id)) : null,
 };
 
-const Mutation: Pick<MutationResolvers, 'crearPedido'> = {
+const Mutation: Pick<MutationResolvers, 'crearPedido' | 'cambiarEstadoPedido'> = {
+  cambiarEstadoPedido: (_padre, { id, estado }, ctx) => {
+    requiereRol(ctx, 'barista', 'admin');
+    if (!/^\d{1,9}$/.test(id)) throw noEncontrado(MENSAJES_PEDIDOS.NO_EXISTE);
+    return pedidos.cambiarEstadoValidando(Number(id), estado);
+  },
+
   /** Público: cualquiera puede pedir, con o sin sesión. */
   crearPedido: (_padre, args, ctx) => {
     const { mesaId, items } = validar(nuevoPedidoSchema, args.input);

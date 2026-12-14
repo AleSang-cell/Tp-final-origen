@@ -100,3 +100,39 @@ Respuesta:
 ```
 
 Si el pedido no existe, o el id no es un número, `pedido` vale `null` y no hay `errors`.
+
+## `pedidos`
+
+La cola de la barra: solo BARISTA, MOZO y ADMIN, con la cookie de sesión. Del pedido más antiguo al más nuevo.
+
+```graphql
+query Barra {
+  pendientes: pedidos(estado: PENDIENTE) { id estado mesa { numero } items { cantidad producto { nombre } } }
+  enPreparacion: pedidos(estado: EN_PREPARACION) { id estado mesa { numero } items { cantidad producto { nombre } } }
+}
+```
+
+Filtros opcionales: `estado`, `mesaId` (número de mesa) y `limite` (1 a 50; 50 por defecto).
+
+## `cambiarEstadoPedido`
+
+Solo BARISTA y ADMIN.
+
+```graphql
+mutation CambiarEstado($id: ID!, $estado: EstadoPedido!) {
+  cambiarEstadoPedido(id: $id, estado: $estado) { id estado }
+}
+```
+
+Variables: `{ "id": "31", "estado": "EN_PREPARACION" }`
+
+Respuesta: `{ "data": { "cambiarEstadoPedido": { "id": "31", "estado": "EN_PREPARACION" } } }`
+
+Transiciones: `PENDIENTE → EN_PREPARACION → LISTO → ENTREGADO`, y `CANCELADO` solo desde `PENDIENTE`.
+
+| `extensions.code` | `message` | Cuándo |
+| --- | --- | --- |
+| `BAD_USER_INPUT` | El pedido no puede pasar a ese estado | Transición no permitida |
+| `BAD_USER_INPUT` | El límite debe estar entre 1 y 50 | `limite` fuera de rango |
+| `NOT_FOUND` | El pedido no existe | Id inexistente |
+| `UNAUTHENTICATED` / `FORBIDDEN` | — | Sin sesión o con un rol que no alcanza |
