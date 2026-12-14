@@ -1,7 +1,7 @@
 /* =============================================================================
    Cafetería Origen — lógica del panel de administración
    ============================================================================= */
-import { consultar } from './graphql.js';
+import { consultar, subirImagen } from './graphql.js';
 
 (function () {
   'use strict';
@@ -414,33 +414,28 @@ import { consultar } from './graphql.js';
   }
 
   /* ---------------------------------------------------------------- upload */
-  function subirArchivo(evento) {
+  async function subirArchivo(evento) {
     evento.preventDefault();
-    var caja = $('#upload-feedback');
-    var input = $('#archivo-subida');
-    if (!input.files || !input.files[0]) {
-      feedback(caja, 'Elegí un archivo primero.', false);
-      return;
+    const sesion = usuario;
+    const boton = $('#form-upload button');
+    if (!esAdmin() || boton.disabled) return;
+    const caja = $('#upload-feedback');
+    const archivo = $('#archivo-subida').files[0];
+    if (!archivo) return feedback(caja, 'Elegí una imagen primero.', false);
+
+    boton.disabled = true;
+    caja.className = 'form-feedback';
+    caja.textContent = 'Subiendo imagen…';
+    try {
+      const { url, bytes } = await subirImagen(archivo);
+      if (sesion !== usuario) return;
+      feedback(caja, `Imagen guardada en ${url} (${bytes} bytes).`, true);
+      $('#form-upload').reset();
+    } catch (error) {
+      informarError(sesion, error, caja);
+    } finally {
+      boton.disabled = false;
     }
-
-    var archivo = input.files[0];
-    var lector = new FileReader();
-
-    lector.onload = function () {
-      var base64 = String(lector.result).split(',')[1] || '';
-      postJSON('/admin/subir-archivo', {
-        nombre: archivo.name,
-        contenidoBase64: base64,
-      }).then(function (resp) {
-        if (!resp.ok) {
-          feedback(caja, 'No se pudo subir: ' + (resp.data.error || 'error desconocido'), false);
-          return;
-        }
-        feedback(caja, 'Archivo subido a ' + resp.data.url, true);
-      });
-    };
-
-    lector.readAsDataURL(archivo);
   }
 
   /* -------------------------------------------------------------- reportes */

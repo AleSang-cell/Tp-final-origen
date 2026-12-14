@@ -36,8 +36,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 4. Imágenes
 
-- [ ] 4.1 Escribir CA-9 y CA-10 para la ruta del #22. Comprobar el fallo y guardar el commit rojo.
-- [ ] 4.2 Centralizar la subida y el token en `graphql.js` e integrar el formulario. Verificar CA-9 y CA-10 sin cambios y guardar el commit verde.
+- [x] 4.1 Escribir CA-9 y CA-10 para la ruta del #22. Comprobar el fallo y guardar el commit rojo.
+- [x] 4.2 Centralizar la subida y el token en `graphql.js` e integrar el formulario. Verificar CA-9 y CA-10 sin cambios y guardar el commit verde.
 
 ## 5. Operaciones confirmadas por Gian
 
