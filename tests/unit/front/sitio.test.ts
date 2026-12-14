@@ -139,3 +139,56 @@ it('CA-8: Informa un ingreso rechazado', async () => {
   }
   expect(operaciones('Login')).toHaveLength(3);
 });
+
+it('CA-9: Lee y publica una reseña', async () => {
+  const lista = Array.from({ length: 50 }, (_, i) => ({ autor: '<i>Ana</i>', texto: '<b>' + i + '</b>', puntaje: 3 }));
+  respuestas.set('Resenas', () => ({ data: { resenas: lista } }));
+  await abrir();
+  expect(document.querySelectorAll('.review')).toHaveLength(50);
+  expect(el('.review-author').textContent).toBe('<i>Ana</i>');
+  expect(el('.review-text').textContent).toBe('<b>0</b>');
+  expect(el('.review-stars').textContent).toBe('★★★');
+  expect(el('.review i, .review b')).toBeNull();
+  expect(el('#resena-autor')).toBeNull();
+  respuestas.set('Login', () => ({ data: { login: persona } }));
+  await ingresar();
+  respuestas.set('CrearResena', () => {
+    const nueva = { autor: 'Naza', texto: 'Excelente', puntaje: 4 };
+    lista.unshift(nueva);
+    return { data: { crearResena: nueva } };
+  });
+  for (const texto of ['   ', 'a'.repeat(501)]) {
+    campo('#resena-texto').value = texto;
+    enviar('#form-resena');
+  }
+  campo('#resena-texto').value = '  Excelente  ';
+  campo('#resena-calificacion').value = '4';
+  enviar('#form-resena');
+  enviar('#form-resena');
+  await esperar();
+  expect(operaciones('CrearResena').map(p => p.variables)).toEqual([{ texto: 'Excelente', puntaje: 4 }]);
+  expect(operaciones('Resenas')).toHaveLength(2);
+  expect(el('.review-author').textContent).toBe('Naza');
+  expect(campo('#resena-texto').value).toBe('');
+  expect(document.querySelectorAll('.review')).toHaveLength(50);
+});
+
+it('CA-10: Recupera el borrador tras un rechazo', async () => {
+  respuestas.set('Yo', () => ({ data: { yo: persona } }));
+  await abrir();
+  campo('#resena-texto').value = 'Borrador';
+  campo('#resena-calificacion').value = '2';
+  for (const code of ['BAD_USER_INPUT', 'UNAUTHENTICATED']) {
+    respuestas.set('CrearResena', () => rechazo(code));
+    enviar('#form-resena');
+    await esperar();
+    expect(el('#resena-feedback').textContent).toContain(code);
+    expect(el('#form-login').hidden).toBe(code !== 'UNAUTHENTICATED');
+    expect(campo('#resena-texto').value).toBe('Borrador');
+    expect(campo('#resena-calificacion').value).toBe('2');
+  }
+  respuestas.set('Login', () => ({ data: { login: persona } }));
+  await ingresar();
+  expect(campo('#resena-texto').value).toBe('Borrador');
+  expect(operaciones('CrearResena')).toHaveLength(2);
+});
