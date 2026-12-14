@@ -1,6 +1,8 @@
 /* =============================================================================
    Cafetería Origen — lógica del sitio público
    ============================================================================= */
+import { consultar } from './graphql.js';
+
 (function () {
   'use strict';
 
@@ -123,24 +125,33 @@
   }
 
   /* ------------------------------------------------------------- catálogo */
-  function urlCatalogo() {
-    var params = new URLSearchParams();
-    if (estado.tipo) params.set('tipo', estado.tipo);
-    if (estado.variedad) params.set('variedad', estado.variedad);
-    if (estado.q) params.set('q', estado.q);
-    var s = params.toString();
-    return '/productos' + (s ? '?' + s : '');
-  }
+  const MENU = {
+    operationName: 'Menu',
+    query: `query Menu($filtro: FiltroProductos) {
+      productos(filtro: $filtro) { id nombre tipo precio tamanio variedad { nombre descripcion } }
+    }`,
+  };
+  const tipos = { espresso: 'EXPRESO', filtrado: 'FILTRADO', pasteleria: 'PASTELERIA' };
+  let versionMenu = 0;
+  let temporizador;
 
-  function cargarProductos() {
-    return api(urlCatalogo()).then(function (resp) {
-      if (!resp.ok) {
-        renderErrorProductos(resp.data && resp.data.error);
-        return;
-      }
-      renderProductos(resp.data.productos);
-      renderResultado(resp.data.filtros, resp.data.total);
-    });
+  async function cargarProductos() {
+    clearTimeout(temporizador);
+    const version = ++versionMenu;
+    const filtro = {};
+    if (estado.tipo) filtro.tipo = tipos[estado.tipo];
+    if (estado.variedad) filtro.origen = estado.variedad;
+    if (estado.q.trim()) filtro.texto = estado.q.trim();
+    try {
+      const { productos } = await consultar(MENU, { filtro });
+      if (version !== versionMenu) return;
+      renderProductos(productos);
+      renderResultado(filtro, productos.length);
+    } catch (error) {
+      if (version !== versionMenu) return;
+      $('#resultado-busqueda').textContent = '';
+      renderErrorProductos(error.message);
+    }
   }
 
   function renderProductos(productos) {
@@ -156,8 +167,8 @@
     grid.replaceChildren.apply(grid, productos.map(function (p) {
       window.__productos[p.id] = p;
       var tags = [crear('span', { className: 'tag', text: p.tipo })];
-      if (p.variedad) tags.push(crear('span', { className: 'tag tag-origen', text: p.variedad }));
-      if (p.tamano) tags.push(crear('span', { className: 'tag', text: p.tamano }));
+      if (p.variedad) tags.push(crear('span', { className: 'tag tag-origen', text: p.variedad.nombre }));
+      if (p.tamanio) tags.push(crear('span', { className: 'tag', text: p.tamanio }));
 
       return crear('article', { className: 'product-card' }, [
         crear('div', { className: 'product-top' }, [
@@ -165,7 +176,7 @@
           crear('span', { className: 'product-price', text: money(p.precio) }),
         ]),
         crear('div', { className: 'product-tags' }, tags),
-        crear('p', { className: 'product-desc', text: p.descripcion }),
+        p.variedad && crear('p', { className: 'product-desc', text: p.variedad.descripcion }),
         crear('button', {
           className: 'btn btn-ghost btn-agregar',
           text: 'Agregar',
@@ -178,11 +189,10 @@
   function renderResultado(filtros, total) {
     var el = $('#resultado-busqueda');
 
-    // El texto buscado vuelve del servidor: se muestra como texto (XSS reflejado).
-    if (filtros && filtros.q) {
+    if (filtros && filtros.texto) {
       el.replaceChildren(
         'Resultados para ',
-        crear('strong', { text: filtros.q }),
+        crear('strong', { text: filtros.texto }),
         ' — ' + total + ' producto(s)'
       );
     } else {
@@ -310,52 +320,130 @@
     });
   }
 
+  /* --------------------------------------------------------------- sesión */
+  const YO = { operationName: 'Yo', query: 'query Yo { yo { id usuario rol } }' };
+  const LOGIN = {
+    operationName: 'Login',
+    query: `mutation Login($usuario: String!, $contrasena: String!) {
+      login(usuario: $usuario, contrasena: $contrasena) { id usuario rol }
+    }`,
+  };
+  const LOGOUT = { operationName: 'Logout', query: 'mutation Logout { logout }' };
+
+  function mostrarSesion(persona) {
+    estado.persona = persona;
+    tokenCsrf = null;
+    $('#form-login').hidden = !!persona;
+    $('#sesion-activa').hidden = !persona;
+    $('#sesion-usuario').textContent = persona?.usuario || '';
+    $('#form-resena button').disabled = !persona;
+  }
+
+  async function recuperarSesion() {
+    try {
+      mostrarSesion((await consultar(YO)).yo);
+    } catch (error) {
+      mostrarSesion(null);
+      $('#sesion-feedback').textContent = error.message;
+    }
+  }
+
+  async function cambiarSesion(evento) {
+    evento.preventDefault();
+    const salir = evento.currentTarget === $('#salir');
+    const boton = salir ? $('#salir') : $('#form-login button');
+    if (boton.disabled) return;
+    boton.disabled = true;
+    $('#sesion-feedback').textContent = '';
+    try {
+      if (salir) {
+        const { logout } = await consultar(LOGOUT);
+        if (!logout) throw new Error('No se pudo cerrar la sesión.');
+        mostrarSesion(null);
+      } else {
+        const { login } = await consultar(LOGIN, {
+          usuario: $('#usuario').value.trim(),
+          contrasena: $('#contrasena').value,
+        });
+        mostrarSesion(login);
+      }
+    } catch (error) {
+      $('#sesion-feedback').textContent = error.message;
+    } finally {
+      $('#contrasena').value = '';
+      boton.disabled = false;
+    }
+  }
+
   /* --------------------------------------------------------------- reseñas */
-  function cargarReseñas() {
-    return api('/comentarios').then(function (resp) {
-      var cont = $('#lista-resenas');
-      if (!resp.ok || !resp.data.comentarios || resp.data.comentarios.length === 0) {
+  const RESENAS = {
+    operationName: 'Resenas',
+    query: 'query Resenas { resenas { autor texto puntaje } }',
+  };
+  const CREAR_RESENA = {
+    operationName: 'CrearResena',
+    query: `mutation CrearResena($texto: String!, $puntaje: Int!) {
+      crearResena(texto: $texto, puntaje: $puntaje) { id }
+    }`,
+  };
+  let versionResenas = 0;
+
+  async function cargarReseñas() {
+    const cont = $('#lista-resenas');
+    const version = ++versionResenas;
+    try {
+      const { resenas } = await consultar(RESENAS);
+      if (version !== versionResenas) return;
+      if (!resenas.length) {
         cont.replaceChildren(vacio('Todavía no hay reseñas. ¡Sé el primero!'));
         return;
       }
-      // Autor y texto vienen de la base y los escribió cualquier visitante:
-      // se insertan como texto para que no se ejecuten (XSS almacenado).
-      cont.replaceChildren.apply(cont, resp.data.comentarios.map(function (c) {
-        var estrellas = '';
-        var i;
-        for (i = 0; i < Number(c.calificacion || 0); i++) estrellas += '★';
-        return crear('article', { className: 'review' }, [
+      cont.replaceChildren(...resenas.slice(0, 50).map(c =>
+        crear('article', { className: 'review' }, [
           crear('div', { className: 'review-head' }, [
             crear('span', { className: 'review-author', text: c.autor }),
-            crear('span', { className: 'review-stars', text: estrellas }),
+            crear('span', { className: 'review-stars', text: '★'.repeat(c.puntaje) }),
           ]),
           crear('p', { className: 'review-text', text: c.texto }),
-        ]);
-      }));
-    });
+        ])
+      ));
+    } catch (error) {
+      if (version === versionResenas) cont.replaceChildren(vacio(error.message));
+    }
   }
 
-  function enviarReseña(evento) {
+  async function enviarReseña(evento) {
     evento.preventDefault();
-    var feedback = $('#resena-feedback');
-    feedback.className = 'form-feedback';
-    feedback.textContent = 'Publicando…';
+    const boton = $('#form-resena button');
+    if (!estado.persona || boton.disabled) return;
+    const feedback = $('#resena-feedback');
+    const texto = $('#resena-texto').value.trim();
+    const puntaje = Number($('#resena-calificacion').value);
+    feedback.className = 'form-feedback is-error';
+    if (!texto || texto.length > 500 || !Number.isInteger(puntaje) || puntaje < 1 || puntaje > 5) {
+      feedback.textContent = 'Escribí de 1 a 500 caracteres y elegí de 1 a 5 estrellas.';
+      return;
+    }
 
-    postJSON('/comentarios', {
-      autor: $('#resena-autor').value,
-      texto: $('#resena-texto').value,
-      calificacion: Number($('#resena-calificacion').value),
-    }).then(function (resp) {
-      if (!resp.ok) {
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No se pudo publicar: ' + (resp.data.error || 'error desconocido');
-        return;
-      }
+    boton.disabled = true;
+    $('#salir').disabled = true;
+    feedback.textContent = 'Publicando…';
+    try {
+      await consultar(CREAR_RESENA, { texto, puntaje });
       feedback.className = 'form-feedback is-ok';
       feedback.textContent = '¡Gracias por tu reseña!';
       $('#form-resena').reset();
       cargarReseñas();
-    });
+    } catch (error) {
+      if (error.errores?.some(e => e.extensions?.code === 'UNAUTHENTICATED') || error.status === 401) {
+        mostrarSesion(null);
+        $('#usuario').focus();
+      }
+      feedback.textContent = error.message;
+    } finally {
+      boton.disabled = !estado.persona;
+      $('#salir').disabled = false;
+    }
   }
 
   /* ------------------------------------------------------------- listeners */
@@ -377,8 +465,8 @@
       cargarProductos();
     });
 
-    var temporizador = null;
     $('#filtro-busqueda').addEventListener('input', function (e) {
+      versionMenu++; // Invalida las respuestas en vuelo durante los 250 ms de espera.
       estado.q = e.target.value;
       clearTimeout(temporizador);
       temporizador = setTimeout(cargarProductos, 250);
@@ -402,18 +490,13 @@
     });
 
     $('#form-pedido').addEventListener('submit', enviarPedido);
+    $('#form-login').addEventListener('submit', cambiarSesion);
+    $('#salir').addEventListener('click', cambiarSesion);
     $('#form-resena').addEventListener('submit', enviarReseña);
 
     // Carga inicial
-    api(urlCatalogo()).then(function (resp) {
-      if (resp.ok) {
-        (resp.data.productos || []).forEach(function (p) { window.__productos[p.id] = p; });
-        renderProductos(resp.data.productos);
-        renderResultado(resp.data.filtros, resp.data.total);
-      } else {
-        renderErrorProductos(resp.data.error);
-      }
-    });
+    recuperarSesion();
+    cargarProductos();
     cargarReseñas();
     renderCarrito();
   }
