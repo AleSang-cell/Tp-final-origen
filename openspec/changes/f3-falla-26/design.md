@@ -6,11 +6,12 @@
 
 | Configuración | 100 `login` con alias | HTTP | `extensions.code` | `login` ejecutados |
 |---|---|---|---|---|
-| sin límite | se ejecuta | 200 | — | 100 |
+| sin límite | se ejecuta hasta el primer error | 200 | `UNAUTHENTICATED` | 1 (con contraseñas incorrectas) |
 | regla en `validationRules` | se rechaza | 400 | `GRAPHQL_VALIDATION_FAILED` | 0 |
 | plugin en `didResolveOperation` | se rechaza | 500 | `TOO_MANY_REQUESTS` | 0 |
 | plugin con `extensions.http.status: 400` | se rechaza | 400 | `TOO_MANY_REQUESTS` | 0 |
 
+- La primera fila no muestra los 100 `login` porque `login: Usuario!` no admite nulo: los campos de una mutación se ejecutan en serie, y el primer error anula `data` y corta el resto. El abuso sí se ve en las consultas, que no se cortan: `query { p1: productos { id } … p100: productos { id } }` ejecuta los 100 resolvers. El tope no depende de ese detalle del SDL.
 - Apollo envuelve cada error de validación en `ValidationError`, que fija `code` **después** de copiar las `extensions` del error original. El código propio se pierde y `f3-errores` lo convierte en «La operación no es válida para el esquema.».
 - Un `GraphQLError` lanzado desde `didResolveOperation` llega tal cual al cliente. Apollo usa `extensions.http` para el estado HTTP y lo quita antes de responder.
 
