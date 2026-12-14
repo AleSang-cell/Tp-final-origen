@@ -112,3 +112,74 @@ it('CA-2: Inicia y cierra sesión', async () => {
   expect(document.body.textContent).not.toContain(admin.usuario);
   expect(campo('#login-password').value).toBe('');
 });
+
+it('CA-6: Administra roles sin cambiar el propio', async () => {
+  const otro = { id: '2', usuario: '<i>Mozo</i>', rol: 'MOZO' };
+  respuestas.set('Usuarios', () => ({ data: { usuarios: [admin, otro] } }));
+  await abrir();
+  expect(operaciones('Usuarios')).toHaveLength(1);
+  expect(el('#tabla-usuarios').textContent).toContain(otro.usuario);
+  expect(el('#tabla-usuarios i')).toBeNull();
+  expect(el('#tabla-usuarios tbody tr:first-child select')).toBeNull();
+  respuestas.set('CambiarRol', () => ({ data: { cambiarRol: { ...otro, rol: 'BARISTA' } } }));
+  cambiar('.sel-rol', 'BARISTA');
+  await esperar();
+  expect(operaciones('CambiarRol')[0].variables).toEqual({ usuarioId: '2', rol: 'BARISTA' });
+  expect(el('#tabla-usuarios tbody tr:last-child .badge').textContent).toBe('BARISTA');
+  for (const code of ['FORBIDDEN', 'NOT_FOUND', 'BAD_USER_INPUT']) {
+    respuestas.set('CambiarRol', () => rechazo(code));
+    cambiar('.sel-rol', 'ADMIN');
+    await esperar();
+    expect(campo('.sel-rol').value).toBe('BARISTA');
+    expect(el('#usuarios-feedback').textContent).toContain(code);
+  }
+  respuestas.set('CambiarRol', () => rechazo('UNAUTHENTICATED'));
+  cambiar('.sel-rol', 'ADMIN');
+  await esperar();
+  expect(el('#vista-login').hidden).toBe(false);
+  expect(el('#tabla-usuarios').textContent).toBe('');
+});
+
+it('CA-7: Consulta ventas por origen', async () => {
+  const filas = [{ origen: 'Colombia', unidades: 2, facturado: 8400 }, { origen: 'Brasil', unidades: 1, facturado: 3600 }];
+  respuestas.set('Reporte', () => ({ data: { reportePorOrigen: filas } }));
+  await abrir();
+  el('#btn-reporte-variedad').click();
+  await esperar();
+  expect(operaciones('Reporte')[0]?.variables).toEqual({});
+  expect(document.querySelectorAll('#tabla-ventas tbody tr')).toHaveLength(2);
+  cambiar('#reporte-variedad', 'Brasil');
+  expect(el('#tabla-ventas').textContent).not.toContain('Colombia');
+  expect(el('#tabla-ventas').textContent).toMatch(/Brasil1.*3\.?600/);
+  expect(operaciones('Reporte')).toHaveLength(1);
+  cambiar('#reporte-desde', '2026-12-01');
+  cambiar('#reporte-hasta', '2026-12-31');
+  el('#btn-reporte-variedad').click();
+  await esperar();
+  expect(operaciones('Reporte')[1].variables).toEqual({ desde: '2026-12-01', hasta: '2026-12-31' });
+  respuestas.set('Reporte', () => rechazo('BAD_USER_INPUT'));
+  el('#btn-reporte-variedad').click();
+  await esperar();
+  expect(el('#reporte-feedback').textContent).toContain('BAD_USER_INPUT');
+  expect(el('#tabla-ventas').textContent).toBe('');
+});
+
+it('CA-8: Informa conectividad y retira diagnóstico', async () => {
+  await abrir();
+  expect(el('#btn-diagnostico')).toBeNull();
+  for (const [host, resultado, mensaje] of [
+    ['localhost', true, 'Conexión exitosa'],
+    ['127.0.0.1', false, 'Sin respuesta'],
+    ['otro', null, 'BAD_USER_INPUT'],
+  ] as const) {
+    respuestas.set('ProbarConexion', () => resultado === null ? rechazo('BAD_USER_INPUT') : { data: { probarConexion: resultado } });
+    campo('#conexion-host').value = host;
+    enviar('#form-conexion');
+    await esperar();
+    expect(operaciones('ProbarConexion').at(-1)?.variables).toEqual({ host });
+    expect(el('#salida-conexion').textContent).toContain(mensaje);
+    expect(el('#salida-conexion').textContent).not.toContain('$ ');
+    expect(el('#salida-conexion b')).toBeNull();
+  }
+  expect(rutas).not.toContain('/api/_diagnostico');
+});
