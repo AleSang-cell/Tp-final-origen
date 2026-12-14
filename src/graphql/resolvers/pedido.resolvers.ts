@@ -13,7 +13,8 @@ import type { ResolversDeDominio } from './tipos';
 
 /**
  * Resolvers del dominio "pedido".
- * Dueño: Kloster (Fase 1). Specs: openspec/changes/f1-pedidos-crear, f1-pedidos-seguir y f1-cola-barra
+ * Dueño: Kloster (Fase 1). Specs: openspec/changes/f1-pedidos-crear, f1-pedidos-seguir,
+ * f1-cola-barra y f1-sin-n-mas-1
  */
 
 const Query: Pick<QueryResolvers, 'pedido' | 'pedidos'> = {
@@ -53,13 +54,13 @@ const Mutation: Pick<MutationResolvers, 'crearPedido' | 'cambiarEstadoPedido'> =
 // estado no necesita resolver: la base guarda el valor interno del enum.
 // total y subtotal son los precios del momento del pedido, no se recalculan.
 const Pedido: Pick<PedidoResolvers, 'items' | 'total' | 'creadoEn'> = {
-  items: (padre) => pedidos.listarItems(padre.id),
+  items: (padre, _args, ctx) => ctx.loaders.itemsPorPedido.load(padre.id),
   total: (padre) => Math.round(Number(padre.total)),
   creadoEn: (padre) => new Date(padre.creado_en).toISOString(),
 };
 
 const ItemPedido: Pick<ItemPedidoResolvers, 'producto' | 'subtotal'> = {
-  producto: (padre) => pedidos.productoDeItem(padre.producto_id),
+  producto: (padre, _args, ctx) => ctx.loaders.productoPorId.load(padre.producto_id),
   subtotal: (padre) => Math.round(Number(padre.precio_unitario) * padre.cantidad),
 };
 
