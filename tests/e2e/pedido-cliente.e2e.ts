@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test } from './preparar';
 import { confirmar, crearPedido } from './pedidos';
 
 test('CA-4: El cliente crea y consulta un pedido', async ({ page, request }) => {

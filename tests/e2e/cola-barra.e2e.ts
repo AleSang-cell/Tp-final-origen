@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './preparar';
 import { USUARIOS_INICIALES } from '../../src/inicializar';
 import { confirmar, crearPedido, espresso, muffin } from './pedidos';
 
