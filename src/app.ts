@@ -4,15 +4,8 @@ import helmet from 'helmet';
 
 import config from './config';
 import { rutaNoEncontrada, manejadorErrores } from './middleware/errores';
-import { entregarTokenCsrf, verificarCsrf } from './middleware/csrf';
-import authRoutes from './routes/auth.routes';
-import productosRoutes from './routes/productos.routes';
-import pedidosRoutes from './routes/pedidos.routes';
-import reportesRoutes from './routes/reportes.routes';
-import comentariosRoutes from './routes/comentarios.routes';
-import adminRoutes from './routes/admin.routes';
+import { entregarTokenCsrf } from './middleware/csrf';
 import imagenesRoutes from './routes/imagenes.routes';
-import debugRoutes from './routes/debug.routes';
 import { montarGraphQL } from './graphql/servidor';
 
 const app = express();
@@ -49,18 +42,8 @@ app.use(
   })
 );
 
-/**
- * Pendiente (fuera de este bloque): límite de tamaño del cuerpo por ruta,
- * rate limiting global y política de CORS restringida al propio origen.
- */
-// API GraphQL en POST /graphql (va antes del express.json global: tiene su propio parser).
+// API GraphQL en POST /graphql. Tiene su propio parser, con límite de 100 KB.
 montarGraphQL(app);
-
-// Subida de imágenes del panel (va antes del express.json global: tiene su propio límite de 3 MB).
-app.use('/api/admin/imagenes', imagenesRoutes);
-
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true }));
 
 // Archivos subidos por el panel de administración.
 app.use('/uploads', express.static(config.uploadsDir));
@@ -68,23 +51,18 @@ app.use('/uploads', express.static(config.uploadsDir));
 // Sitio web estático
 app.use(express.static(path.join(__dirname, 'public')));
 
-// --- API --------------------------------------------------------------------
+// --- REST: lo único que queda -----------------------------------------------
+// No hay parser ni control anti-CSRF globales. Una ruta nueva que cambie estado
+// tiene que montar los suyos (express.json y verificarCsrf), como imagenes.routes.ts.
 app.get('/api/salud', (req, res) => {
   res.json({ ok: true, servicio: 'cafeteria-origen', hora: new Date().toISOString() });
 });
 
-// Anti-CSRF: el sitio pide el token acá y toda petición que cambia estado
-// tiene que traerlo (va antes de las rutas para cubrirlas a todas).
+// Anti-CSRF: el panel pide el token acá y lo manda al subir una imagen.
 app.get('/api/csrf-token', entregarTokenCsrf);
-app.use('/api', verificarCsrf);
 
-app.use('/api/auth', authRoutes);
-app.use('/api/productos', productosRoutes);
-app.use('/api/pedidos', pedidosRoutes);
-app.use('/api/reportes', reportesRoutes);
-app.use('/api/comentarios', comentariosRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/_diagnostico', debugRoutes);
+// Subida de imágenes del panel.
+app.use('/api/admin/imagenes', imagenesRoutes);
 
 app.use('/api', rutaNoEncontrada);
 

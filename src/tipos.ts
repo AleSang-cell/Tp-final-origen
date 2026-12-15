@@ -105,15 +105,14 @@ export interface ErrorHttp extends Error {
 }
 
 /**
- * `requiereSesion` deja el usuario y la sesión colgados de la petición.
- * Esto le avisa a TypeScript que `req.usuario` y `req.sesion` existen.
+ * `requiereSesion` deja el usuario colgado de la petición.
+ * Esto le avisa a TypeScript que `req.usuario` existe.
  */
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       usuario?: UsuarioSesion;
-      sesion?: Sesion;
     }
   }
 }
