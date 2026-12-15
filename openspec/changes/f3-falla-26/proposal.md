@@ -2,11 +2,12 @@
 
 ## Why
 
-Falla 26 · Abuso de alias. En GraphQL un mismo campo se puede pedir muchas veces en una sola operación si cada aparición lleva un alias distinto: `l1: login(…) l2: login(…) … l100: login(…)`. Con una sola petición HTTP, un atacante prueba 100 contraseñas, y el límite de intentos del TP4 (falla 12), que contaba peticiones, deja de servir. Lo mismo vale para cualquier campo caro: cien `reportePorOrigen` con alias multiplican el trabajo de la base.
+Falla 26 · Abuso de alias. En GraphQL un mismo campo se puede pedir muchas veces en una sola operación si cada aparición lleva un alias distinto: `l1: login(…) l2: login(…) … l100: login(…)`. Si el campo admite nulo o es una consulta, cada aparición se ejecuta: con una sola petición HTTP, cien `productos` o cien `reportePorOrigen` con alias multiplican el trabajo de la base. Con `login` hoy el daño queda acotado por el esquema y no por un control: `login` devuelve `Usuario!` y graphql-js ejecuta los campos de una mutación en serie, así que el primer `login` que falla anula `data` y corta el resto. Ese freno depende de un detalle del SDL (bastaría con que `login` pasara a admitir nulo para que un atacante probara 100 contraseñas por petición, y el límite de intentos del TP4, que contaba peticiones, dejaría de servir), así que el tope tiene que estar en el servidor.
 
 Una prueba a mano con Apollo 4.13 y el esquema actual mostró que:
 
-- Sin ningún límite, una mutación con 100 `login` con alias ejecuta los 100 resolvers.
+- Sin ningún límite, una consulta con 100 alias se ejecuta entera: cada alias corre su resolver.
+- Una mutación con 100 `login` con alias y contraseñas incorrectas ejecuta solo el primero: `login` no admite nulo, el error sube hasta la raíz y graphql-js no ejecuta los 99 restantes. La respuesta trae un único `UNAUTHENTICATED` y `data: null`, y se consume un solo intento.
 - Una regla de validación (`validationRules`) que rechaza la operación pierde su código: Apollo envuelve el error como `GRAPHQL_VALIDATION_FAILED` y pisa `extensions.code`. Con `f3-errores`, el cliente recibiría el mensaje genérico «La operación no es válida para el esquema.».
 - Un plugin que rechaza en `didResolveOperation` conserva `TOO_MANY_REQUESTS` y no ejecuta ningún resolver, pero Apollo responde HTTP 500 si el error no fija su estado.
 

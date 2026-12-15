@@ -12,6 +12,7 @@ import {
   formatError,
   LIMITE_CUERPO_GRAPHQL,
   manejarErroresCuerpo,
+  pluginLimiteAlias,
   pluginSinSugerencias,
   rechazarLotes,
   verificarOrigenGraphQL,
@@ -62,7 +63,8 @@ export function crearServidorApollo(entorno: string = config.nodeEnv): ApolloSer
     // la validación; pluginSinSugerencias cubre además los errores de variables.
     hideSchemaDetailsFromClientErrors: true,
     // Sin Sandbox ni landing page en ningún entorno: GET /graphql nunca da HTML.
-    plugins: [ApolloServerPluginLandingPageDisabled(), pluginSinSugerencias],
+    // Falla 26: más de LIMITE_ALIAS alias se rechaza antes de ejecutar.
+    plugins: [ApolloServerPluginLandingPageDisabled(), pluginSinSugerencias, pluginLimiteAlias],
   });
 }
 
