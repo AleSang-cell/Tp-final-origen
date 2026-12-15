@@ -21,8 +21,8 @@ Orden: spec aprobada por Gian y mergeada → rama `feat/f3-check-security` desde
 
 ## 3. Verificación y documentación
 
-- [ ] 3.1 `npm test`, `npm run typecheck` y `npm run check:security` en verde. Verificar que el checklist muestra 41 de 41 controles críticos y el aviso de CFG-03. En `npm run test:seguridad`, el único rojo admitido sin Docker es el test legacy de `pg_roles`.
-- [ ] 3.2 Sección 25 de SEGURIDAD-GRAPHQL.md: pasar el control de introspección de mejora futura a hecho, con su id GQL-01.
+- [x] 3.1 `npm test`, `npm run typecheck` y `npm run check:security` en verde. Verificar que el checklist muestra 41 de 41 controles críticos y el aviso de CFG-03. En `npm run test:seguridad`, el único rojo admitido sin Docker es el test legacy de `pg_roles`.
+- [x] 3.2 Sección 25 de SEGURIDAD-GRAPHQL.md: pasar el control de introspección de mejora futura a hecho, con su id GQL-01.
 
 ## Workflow follow-up
 

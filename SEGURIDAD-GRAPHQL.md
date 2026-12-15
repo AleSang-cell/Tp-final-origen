@@ -68,8 +68,10 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
   En el rojo fallaban CA-1, CA-2, CA-5 y CA-6.
 
+  Además, el control crítico GQL-01 de `npm run check:security` falla si `introspection` deja de depender del entorno (spec `f3-check-security`).
+
 - **Qué cambiaríamos en un proyecto real** — La app correría siempre con `NODE_ENV=production` detrás de HTTPS. Acá Docker levanta con `development`, porque con `production` helmet agrega `upgrade-insecure-requests` y las cookies pasan a `Secure`, y el sitio dejaría de funcionar por HTTP en localhost. Por eso, en la demo con Docker la introspección queda abierta. Además:
-  - Sumaríamos un control en `check:security` que falle si `introspection` deja de depender del entorno o si se quita el plugin.
+  - Sumaríamos un control en `check:security` que falle si se quita el plugin de la landing page.
   - Si el equipo necesitara explorar la API en un entorno compartido, lo haría con el esquema versionado (`schema.graphql`) o con introspección solo para usuarios autenticados como admin, nunca abierta.
 
 ## Falla 26
