@@ -6,7 +6,6 @@ import { consultar, subirImagen } from './graphql.js';
 (function () {
   'use strict';
 
-  var API = '/api';
   var usuario = null;
   var productosCache = {};
 
@@ -80,62 +79,6 @@ import { consultar, subirImagen } from './graphql.js';
     }));
   }
 
-  /* ------------------------------------------------------------- anti-CSRF */
-  var tokenCsrf = null;
-
-  /** Pide el token anti-CSRF al servidor (y lo guarda para reusarlo). */
-  function obtenerTokenCsrf(renovar) {
-    if (tokenCsrf && !renovar) return Promise.resolve(tokenCsrf);
-    return fetch(API + '/csrf-token')
-      .then(function (res) { return res.json(); })
-      .then(function (data) {
-        tokenCsrf = data.token || null;
-        return tokenCsrf;
-      });
-  }
-
-  function pedir(url, opciones) {
-    return fetch(API + url, opciones).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: res.ok, status: res.status, data: data };
-      });
-    });
-  }
-
-  /** Copia las opciones del fetch agregando la cabecera X-CSRF-Token. */
-  function conToken(opciones, token) {
-    var cabeceras = Object.assign({}, opciones.headers || {}, { 'X-CSRF-Token': token || '' });
-    return Object.assign({}, opciones, { headers: cabeceras });
-  }
-
-  /**
-   * Hace una petición a la API. Las que cambian estado (POST, PUT, PATCH,
-   * DELETE) llevan el token anti-CSRF; si el servidor responde 403 (token
-   * vencido o de otra sesión) se pide uno nuevo y se reintenta una vez.
-   */
-  function api(url, opciones) {
-    var op = opciones || {};
-    var metodo = (op.method || 'GET').toUpperCase();
-    if (metodo === 'GET' || metodo === 'HEAD') return pedir(url, op);
-
-    return obtenerTokenCsrf(false).then(function (token) {
-      return pedir(url, conToken(op, token));
-    }).then(function (resp) {
-      if (resp.status !== 403) return resp;
-      return obtenerTokenCsrf(true).then(function (token) {
-        return pedir(url, conToken(op, token));
-      });
-    });
-  }
-
-  function patchJSON(url, cuerpo) {
-    return api(url, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cuerpo || {}),
-    });
-  }
-
   function feedback(el, mensaje, ok) {
     el.className = 'form-feedback ' + (ok ? 'is-ok' : 'is-error');
     el.textContent = mensaje;
@@ -155,7 +98,8 @@ import { consultar, subirImagen } from './graphql.js';
 
   function mostrarIngreso(mensaje = '') {
     usuario = null;
-    tokenCsrf = null;
+    pedidos = [];
+    pendientes.clear();
     productosCache = {};
     ventas = null;
     $('#vista-login').hidden = false;
@@ -216,7 +160,6 @@ import { consultar, subirImagen } from './graphql.js';
       return mostrarIngreso('Tu cuenta no tiene acceso al panel.');
     }
     usuario = persona;
-    tokenCsrf = null;
     $('#vista-login').hidden = true;
     $('#vista-panel').hidden = false;
     $('#admin-user').textContent = persona.usuario + ' · ' + persona.rol;
@@ -275,59 +218,90 @@ import { consultar, subirImagen } from './graphql.js';
   /* --------------------------------------------------------------- pedidos */
   /** Devuelve los nodos de la tabla de pedidos ([thead, tbody]) o un aviso de vacío. */
   function tablaPedidos(filas, conAcciones) {
-    if (!filas || filas.length === 0) return [vacio('No hay pedidos.')];
-
-    var columnas = ['#', 'Mesa', 'Cliente', 'Estado', ['Total', 'num'], 'Fecha'];
+    if (!filas.length) return [crear('caption', { text: 'No hay pedidos.' })];
+    const columnas = ['#', 'Mesa', 'Estado', ['Total', 'num'], 'Fecha'];
     if (conAcciones) columnas.push('Acciones');
-
-    var cuerpo = crear('tbody', null, filas.map(function (p) {
+    const cuerpo = crear('tbody', null, filas.map(p => {
+      const siguientes = transiciones[p.estado] || [];
+      const control = selector('sel-estado', { 'data-pedido': p.id, 'aria-label': 'Estado del pedido ' + p.id },
+        [p.estado, ...siguientes], p.estado);
+      control.disabled = pendientes.has(p.id);
       return crear('tr', null, [
         crear('td', { text: p.id }),
-        crear('td', { text: p.mesa }),
-        crear('td', { text: p.cliente }),
-        crear('td', null, [crear('span', { className: 'badge badge-' + p.estado, text: p.estado })]),
+        crear('td', { text: p.mesa?.numero ?? 'Retiro en barra' }),
+        crear('td', null, [crear('span', { className: 'badge', text: p.estado })]),
         crear('td', { className: 'num', text: money(p.total) }),
-        crear('td', { text: new Date(p.creado_en).toLocaleString('es-AR') }),
-        conAcciones
-          ? crear('td', null, [
-            selector('sel-estado', { 'data-pedido': p.id }, ['abierto', 'preparando', 'listo', 'entregado'], p.estado),
-          ])
-          : null,
+        crear('td', { text: new Date(p.creadoEn).toLocaleString('es-AR') }),
+        conAcciones ? crear('td', null, [siguientes.length ? control : '—']) : null,
       ]);
     }));
-
     return [encabezado(columnas), cuerpo];
   }
 
-  // TP4 hasta que estén integrados pedidos y cambiarEstadoPedido.
+  const LISTADO = {
+    operationName: 'PedidosPanel',
+    query: 'query PedidosPanel { pedidos(limite: 50) { id mesa { numero } estado total creadoEn } }',
+  };
+  const CAMBIO = {
+    operationName: 'CambiarEstadoPanel',
+    query: `mutation CambiarEstadoPanel($id: ID!, $estado: EstadoPedido!) {
+      cambiarEstadoPedido(id: $id, estado: $estado) { id estado }
+    }`,
+  };
+  const transiciones = {
+    PENDIENTE: ['EN_PREPARACION', 'CANCELADO'],
+    EN_PREPARACION: ['LISTO'],
+    LISTO: ['ENTREGADO'],
+  };
+  let pedidos = [];
+  let versionPedidos = 0;
+  const pendientes = new Set();
+
+  function pintarPedidos() {
+    pintar($('#tabla-pedidos'), tablaPedidos(pedidos, puedeCambiar()));
+    if (esAdmin()) pintar($('#tabla-ultimos'), tablaPedidos(pedidos.slice(0, 5), false));
+  }
+
   async function cargarPedidos() {
     const sesion = usuario;
+    const version = ++versionPedidos;
     if (!sesion) return;
     try {
-      const resp = await api('/pedidos');
-      if (usuario !== sesion) return;
-      if (!resp.ok) throw Object.assign(new Error(resp.data.error || 'No se pudieron cargar los pedidos.'), { status: resp.status });
-      const pedidos = resp.data.pedidos || [];
-      pintar($('#tabla-pedidos'), tablaPedidos(pedidos, puedeCambiar()));
-      if (esAdmin()) pintar($('#tabla-ultimos'), tablaPedidos(pedidos.slice(0, 5), false));
+      const datos = await consultar(LISTADO);
+      if (usuario !== sesion || version !== versionPedidos) return;
+      pedidos = datos.pedidos.sort((a, b) => Date.parse(b.creadoEn) - Date.parse(a.creadoEn) || b.id - a.id);
+      pintarPedidos();
     } catch (error) {
-      informarError(sesion, error, $('#panel-feedback'));
+      if (version === versionPedidos) informarError(sesion, error, $('#panel-feedback'));
     }
   }
 
   async function cambiarEstado(evento) {
     const select = evento.target.closest('.sel-estado');
     if (!select || select.disabled || !puedeCambiar()) return;
+    const id = select.dataset.pedido;
+    const estado = select.value;
+    const pedido = pedidos.find(p => p.id === id);
+    if (!pedido || pendientes.has(id)) return;
+    select.value = pedido.estado;
+    if (!transiciones[pedido.estado]?.includes(estado)) return;
     const sesion = usuario;
+    pendientes.add(id);
     select.disabled = true;
+    $('#panel-feedback').textContent = '';
     try {
-      const resp = await patchJSON('/pedidos/' + select.dataset.pedido + '/estado', { estado: select.value });
-      if (!resp.ok) throw Object.assign(new Error(resp.data.error || 'No se pudo cambiar el estado.'), { status: resp.status });
+      const { cambiarEstadoPedido: confirmado } = await consultar(CAMBIO, { id, estado });
+      if (sesion !== usuario) return;
+      versionPedidos++;
+      pedidos = pedidos.map(p => p.id === confirmado.id ? { ...p, estado: confirmado.estado } : p);
     } catch (error) {
       informarError(sesion, error, $('#panel-feedback'));
+      if (usuario === sesion) await cargarPedidos();
     } finally {
-      select.disabled = false;
-      if (usuario === sesion) cargarPedidos();
+      if (sesion === usuario) {
+        pendientes.delete(id);
+        pintarPedidos();
+      }
     }
   }
 
