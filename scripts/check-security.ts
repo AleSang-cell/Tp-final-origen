@@ -574,7 +574,7 @@ export const CONTROLES: Control[] = [
     categoria: 'Autenticación y sesiones',
     titulo: 'El login de GraphQL usa el límite de intentos',
     detalle:
-      'El resolver de login debe llamar a estaBloqueado() antes de autenticar y a registrarFallo() si falla.',
+      'El resolver de login debe llamar a estaBloqueado() y a registrarFallo() antes de comparar la contraseña, y devolver el intento si es correcta.',
     tipo: 'presente',
     archivos: ['src/graphql/resolvers/usuario.resolvers.ts'],
     patron: /\bestaBloqueado\s*\([\s\S]*\bregistrarFallo\s*\(/,

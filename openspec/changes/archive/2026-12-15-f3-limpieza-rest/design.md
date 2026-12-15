@@ -100,7 +100,9 @@ if (!encontrado) throw noAutenticado(MENSAJES_SESION.INCORRECTO);
 intentos.devolverIntento(ip, usuario);              // función nueva del service
 ```
 
-Si la base falla, el intento queda contado, igual que en REST. AUTH-16 de `check:security` sigue valiendo: el resolver llama a `estaBloqueado` y a `registrarFallo`. Se probó que los tests de `f2-sesion` y `f3-falla-26` pasan sin cambios.
+`devolverIntento` resta 1 en los contadores de cuenta y de IP solo si siguen vigentes y son mayores que 0, y borra la entrada si queda en 0 (sugerencia de Gian en el #61). Si no la borrara, quedaría un contador en 0 con el vencimiento del intento reservado, y la ventana del próximo fallo arrancaría más corta (CA-14).
+
+Si la base falla, el intento queda contado, igual que en REST. AUTH-16 de `check:security` sigue valiendo: el resolver llama a `estaBloqueado` y a `registrarFallo`. Solo se actualiza su texto `detalle`, porque `registrarFallo` ahora va antes de comparar. Se probó que los tests de `f2-sesion` y `f3-falla-26` pasan sin cambios.
 
 Alternativa descartada: dejar `express-rate-limit` delante de `/graphql`. Cuenta peticiones HTTP y no logins, y limitaría también el menú.
 
@@ -208,7 +210,8 @@ Armada leyendo cada test. **Migrado** quiere decir que faltaba parte y se agrega
 |---|---|---|
 | `tests/integracion/rutas-rest.test.ts` | CA-1 a CA-4 y CA-8 | CA-1 a CA-4 en rojo, CA-8 en verde |
 | `tests/resolvers/reglas-tp4.test.ts` | CA-5 a CA-7 | en verde |
-| `tests/seguridad/tp4-login.test.ts` | CA-9 a CA-13 | CA-11 en rojo, los demás en verde |
+| `tests/seguridad/tp4-login.test.ts` | CA-9 a CA-13 | CA-11 y CA-12 en rojo, los demás en verde |
+| `tests/unit/intentos-devolucion.test.ts` | CA-14 | en rojo: `devolverIntento` no existe |
 
 - Los que nacen en verde son regresiones: se comprueba que detectan la falla con un cambio temporal (tasks.md).
 - CA-11 y CA-12 reemplazan `usuarios.autenticar` por una función que tarda y devuelve `null`, para que las 60 peticiones coincidan siempre y el test no dependa de bcrypt. Con esa demora, CA-12 también falla sin la corrección.

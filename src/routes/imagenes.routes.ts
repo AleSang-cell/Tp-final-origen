@@ -9,17 +9,16 @@ import { requiereSesion, requiereRol } from '../middleware/auth';
 
 /**
  * POST /api/admin/imagenes — subida de imágenes del panel, la única ruta REST
- * que queda junto a la de salud (GraphQL no está pensado para enviar archivos).
+ * que queda junto a las de salud y token anti-CSRF (GraphQL no está pensado para enviar archivos).
  * Dueño: Gian (Fase 2). Spec: openspec/changes/f2-imagenes
  *
  * Contrato para el front:
  *   petición  JSON { nombre, contenidoBase64 }, cabecera x-csrf-token y cookie de sesión
  *   respuesta 200 { url: '/uploads/<uuid>.<ext>', bytes } o 4xx { error }
  *
- * Se monta en app.ts ANTES del express.json global (1 MB): este router tiene su
- * propio límite de 3 MB, porque una imagen de 2 MB pesa unos 2,7 MB en base64.
- * Por eso también aplica verificarCsrf por su cuenta: el app.use('/api', verificarCsrf)
- * global está más abajo.
+ * Este router tiene su propio express.json, con límite de 3 MB, porque una imagen
+ * de 2 MB pesa unos 2,7 MB en base64. También aplica verificarCsrf por su cuenta:
+ * en app.ts no hay parser ni control anti-CSRF globales.
  *
  * Validaciones (las mismas del TP4, falla 20):
  *   1. extensión contra una lista blanca (PNG, JPG, GIF, WEBP; SVG afuera porque puede tener scripts);

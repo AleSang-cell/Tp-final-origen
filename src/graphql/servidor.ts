@@ -87,8 +87,8 @@ export function crearServidorApollo(entorno: string = config.nodeEnv): ApolloSer
 }
 
 /**
- * Monta POST /graphql en la app. Se llama una sola vez desde app.ts, ANTES
- * del express.json global, para que este endpoint tenga su propio parser.
+ * Monta POST /graphql en la app, con su propio parser. Se llama una sola vez
+ * desde app.ts.
  *
  * El arranque es en segundo plano: app.ts sigue exportando la app de forma
  * síncrona y Apollo espera a terminar de arrancar antes de atender.
