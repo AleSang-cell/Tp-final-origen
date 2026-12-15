@@ -2,9 +2,12 @@
  * Límite de intentos de login para GraphQL (falla 12 del TP4 y complemento de la falla 26).
  * Dueño: Gian (Fase 2). Spec: openspec/changes/f2-sesion
  *
- * En REST, express-rate-limit contaba peticiones HTTP. En GraphQL una sola
- * petición puede traer varios login con alias, así que el conteo se hace
- * dentro del resolver: cada login que se ejecuta pasa por acá.
+ * Una sola petición GraphQL puede traer varios login con alias, así que el
+ * conteo se hace dentro del resolver: cada login que se ejecuta pasa por acá.
+ *
+ * El resolver reserva el lugar con registrarFallo antes de comparar la
+ * contraseña y lo devuelve con devolverIntento si el login es correcto. Así el
+ * tope también vale con peticiones simultáneas (spec f3-limpieza-rest).
  *
  * Mismos límites que el TP4: 5 fallos por cuenta (IP + usuario) y 30 por IP,
  * en una ventana de 15 minutos desde el primer fallo. Solo cuentan los
@@ -64,6 +67,17 @@ function sumarFallo(mapa: Map<string, Contador>, clave: string): void {
   }
 }
 
+/**
+ * Resta un fallo si el contador sigue vigente. Si queda en 0 lo borra: si no,
+ * conservaría su vencimiento y la ventana del próximo fallo sería más corta.
+ */
+function restarFallo(mapa: Map<string, Contador>, clave: string): void {
+  const contador = vigente(mapa, clave);
+  if (!contador) return;
+  if (contador.fallos > 0) contador.fallos -= 1;
+  if (contador.fallos === 0) mapa.delete(clave);
+}
+
 /** true si la cuenta (desde esa IP) o la IP ya agotaron sus intentos. */
 export function estaBloqueado(ip: string, usuario: string): boolean {
   const cuenta = vigente(porCuenta, claveDeCuenta(ip, usuario));
@@ -71,8 +85,14 @@ export function estaBloqueado(ip: string, usuario: string): boolean {
   return (cuenta?.fallos ?? 0) >= LIMITE_POR_CUENTA || (direccion?.fallos ?? 0) >= LIMITE_POR_IP;
 }
 
-/** Registra un login fallido para la cuenta y para la IP. */
+/** Cuenta un intento para la cuenta y para la IP. */
 export function registrarFallo(ip: string, usuario: string): void {
   sumarFallo(porCuenta, claveDeCuenta(ip, usuario));
   sumarFallo(porIp, ip);
+}
+
+/** Devuelve el lugar de un intento que terminó bien: un login correcto no consume cupo. */
+export function devolverIntento(ip: string, usuario: string): void {
+  restarFallo(porCuenta, claveDeCuenta(ip, usuario));
+  restarFallo(porIp, ip);
 }

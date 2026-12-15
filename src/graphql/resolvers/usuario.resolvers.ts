@@ -25,13 +25,14 @@ const Mutation: Pick<MutationResolvers, 'login' | 'logout' | 'cambiarContrasena'
 
     // Se controla en cada login que se ejecuta, también cuando llega con alias.
     if (intentos.estaBloqueado(ip, usuario)) throw demasiadosIntentos();
+    // Reserva el lugar antes de comparar, sin await en el medio: si no, las
+    // peticiones simultáneas pasarían el tope mientras bcrypt compara.
+    intentos.registrarFallo(ip, usuario);
 
     const encontrado = await usuarios.autenticar(usuario, contrasena);
-    if (!encontrado) {
-      intentos.registrarFallo(ip, usuario);
-      // Mismo mensaje para usuario inexistente y contraseña incorrecta (falla 17).
-      throw noAutenticado(MENSAJES_SESION.INCORRECTO);
-    }
+    // Mismo mensaje para usuario inexistente y contraseña incorrecta (falla 17).
+    if (!encontrado) throw noAutenticado(MENSAJES_SESION.INCORRECTO);
+    intentos.devolverIntento(ip, usuario);
 
     const sesion: UsuarioSesion = {
       id: encontrado.id,
