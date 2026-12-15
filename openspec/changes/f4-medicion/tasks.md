@@ -21,9 +21,9 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 3. Evidencia y conclusiones
 
-- [ ] 3.1 Escribir los tests de CA-4 a CA-5 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 3.2 Adjuntar ambas capturas, contrastar manualmente las filas y completar el análisis en `REST-VS-GRAPHQL.md`. Verificar CA-4 a CA-5 con los mismos tests y guardar el commit verde.
+- [x] 3.1 Escribir los tests de CA-4 a CA-5 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
+- [x] 3.2 Adjuntar ambas capturas, contrastar manualmente las filas y completar el análisis en `REST-VS-GRAPHQL.md`. Verificar CA-4 a CA-5 con los mismos tests y guardar el commit verde.
 
 ## 4. Integración
 
-- [ ] 4.1 Correr Vitest para el registro y revisar visualmente las cuatro capturas, los dos totales por tecnología y los enlaces del documento. Registrar resultados de CA-1 a CA-5 y enlaces a los commits en el PR para Alejo. Si se refactoriza, volver a ejecutar los tests.
+- [x] 4.1 Correr Vitest para el registro y revisar visualmente las cuatro capturas, los dos totales por tecnología y los enlaces del documento. Registrar resultados de CA-1 a CA-5 y enlaces a los commits en el PR para Alejo. Si se refactoriza, volver a ejecutar los tests.

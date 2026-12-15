@@ -1,14 +1,14 @@
 # REST vs. GraphQL
 
+**La carga pasó de 2 a 2 peticiones. El cambio pasó de 3 a 1.** Para cargar la lista, ambos paneles comprueban la sesión y luego piden los pedidos. Para cambiar el estado, el panel GraphQL usa el ID y el estado confirmados por la mutación para actualizar la fila y el resumen. Así evita dos solicitudes en este caso. El conteo no mide latencia ni bytes transferidos.
+
 ## Comparación técnica
 
 | Tema | REST en el TP4 | GraphQL en el final |
 | --- | --- | --- |
-| Caché HTTP | El listado usa `GET /api/pedidos`. Pendiente observar las cabeceras y el comportamiento con caché. | Pendiente de documentar la política y verificarla. |
-| Códigos de estado | La ruta de cambio de estado devuelve `200` en éxito, `400` para un ID o estado inválido y `404` si el pedido no existe. | Pendiente de registrar el estado HTTP y los códigos en `errors[].extensions.code`. |
-| Subida de archivos | El panel envía nombre y contenido en Base64 en un JSON a `POST /api/admin/subir-archivo`. | Pendiente de documentar el flujo elegido para el final. |
-
-Referencias del TP4 — [panel de administración](src/public/js/admin.js) y [rutas de pedidos](src/routes/pedidos.routes.ts).
+| Caché HTTP | El listado usa `GET /api/pedidos`. La captura histórica no registra cabeceras. En una comprobación aparte de la ruta REST en `305c938` se observó `ETag` sin `Cache-Control`. | Los POST medidos devolvieron `Cache-Control: no-store` y `ETag`. La prueba deshabilitó la caché del navegador y no mide reutilización de respuestas. |
+| Errores | El PATCH devuelve 200 en éxito, 400 para ID o estado inválido y 404 si el pedido no existe. | El cliente verifica el estado HTTP y `errors[].extensions.code`. Fuera del conteo, repetir la transición ya confirmada devolvió HTTP 200 con `BAD_USER_INPUT`. El cliente rechaza también los datos parciales con errores. |
+| Imágenes | El panel usaba `POST /api/admin/subir-archivo` con nombre y contenido Base64 en JSON. | Sigue en REST. El cliente obtiene el token en `GET /api/csrf-token` y hace `POST /api/admin/imagenes` con sesión, cabecera CSRF `x-csrf-token` y JSON con `nombre` y `contenidoBase64`. La respuesta confirma URL y bytes. |
 
 ## Peticiones del panel de pedidos
 
