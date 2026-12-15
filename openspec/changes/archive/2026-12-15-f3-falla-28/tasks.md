@@ -20,7 +20,7 @@ Orden: spec aprobada por Naza y mergeada → rama `feat/f3-falla-28` desde `main
 - [x] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde.
 - [x] 3.2 Con los resolvers de Kloster mergeados, observar la falla a mano en localhost con `curl` y una sesión de barista. Antes del fix, `pedidos { mesa { pedidos { items { producto { nombre } } } } }` se ejecuta y devuelve las mismas filas repetidas por cada pedido. Después del fix, se rechaza con HTTP 400 y `TOO_MANY_REQUESTS`. Confirmar también que la barra de Naza sigue funcionando. Guardar la evidencia.
 - [x] 3.3 Sección 28 de SEGURIDAD-GRAPHQL.md: qué es, cómo se observó, cómo se corrigió (el modelo de costo, el máximo de 15 000 y el `limite` de 1 a 50 de Gian y Kloster), qué test la cubre y la reflexión para un proyecto real. Verificar que la sección ya no dice «Pendiente».
-- [ ] 3.4 Avisar a Naza el costo de la barra (8 600) en el PR de `f4-barra`, que pide contrastarlo.
+- [x] 3.4 Avisar a Naza el costo de la barra (8 600) en el PR de `f4-barra`, que pide contrastarlo.
 
 ## Workflow follow-up
 
