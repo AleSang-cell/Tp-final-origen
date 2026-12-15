@@ -20,8 +20,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 2. Acceso del personal
 
-- [ ] 2.1 Escribir los tests de CA-1 a CA-2 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 2.2 Integrar acceso por cookie y controles por rol. Verificar CA-1 a CA-2 con los mismos tests y guardar el commit verde.
+- [x] 2.1 Escribir los tests de CA-1 a CA-2 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
+- [x] 2.2 Integrar acceso por cookie y controles por rol. Verificar CA-1 a CA-2 con los mismos tests y guardar el commit verde.
 
 ## 3. Cola unificada
 

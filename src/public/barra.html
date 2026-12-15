@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Barra · Cafetería Origen</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="admin-body">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/"><span class="brand-mark">O</span> Origen</a>
+      <span id="identidad"></span>
+    </div>
+  </header>
+  <main class="wrap admin-main">
+    <div class="panel-head">
+      <h1>Cola de la barra</h1>
+      <button class="btn btn-ghost" id="salir" hidden>Cerrar sesión</button>
+    </div>
+    <p id="aviso" role="status"></p>
+    <form class="card login-card" id="ingreso" hidden>
+      <h2>Ingreso del personal</h2>
+      <label class="field">Usuario<input id="usuario" autocomplete="username" required></label>
+      <label class="field">Contraseña<input id="clave" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
+    </form>
+    <section id="trabajo" hidden>
+      <p class="muted">Primero los pedidos más antiguos · Actualización cada 10 segundos</p>
+      <div id="cola" class="product-grid"></div>
+    </section>
+  </main>
+  <script type="module" src="/js/barra.js"></script>
+</body>
+</html>
