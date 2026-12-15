@@ -15,9 +15,74 @@ const ingreso = $('#ingreso');
 const trabajo = $('#trabajo');
 const cola = $('#cola');
 let sesion = 0;
+let reloj;
+let leyendo = false;
+let pedidos = new Map();
+
+const COLA = {
+  operationName: 'ColaBarra',
+  query: `query ColaBarra {
+    pendientes: pedidos(estado: PENDIENTE, limite: 50) { ...FichaBarra }
+    enPreparacion: pedidos(estado: EN_PREPARACION, limite: 50) { ...FichaBarra }
+  }
+  fragment FichaBarra on Pedido {
+    id estado creadoEn mesa { numero } items { cantidad producto { nombre } }
+  }`,
+};
+
+function nodo(tipo, texto, clase) {
+  const elemento = document.createElement(tipo);
+  elemento.textContent = texto;
+  if (clase) elemento.className = clase;
+  return elemento;
+}
+
+function tarjeta(p) {
+  const tarjeta = nodo('article', '', 'product-card');
+  tarjeta.dataset.id = p.id;
+  const hora = nodo('time', new Date(p.creadoEn).toLocaleTimeString('es-AR'));
+  hora.dateTime = p.creadoEn;
+  tarjeta.append(
+    nodo('h2', '#' + p.id + ' · ' + (p.mesa ? 'Mesa ' + p.mesa.numero : 'Retiro en barra'), 'product-name'),
+    hora,
+    nodo('span', p.estado, p.estado === 'PENDIENTE' ? 'badge badge-abierto' : 'badge badge-preparando')
+  );
+  const lista = nodo('ul', '');
+  for (const item of p.items) lista.append(nodo('li', item.cantidad + ' × ' + item.producto.nombre));
+  tarjeta.append(lista);
+  return tarjeta;
+}
+
+function pintar() {
+  const ordenados = [...pedidos.values()].sort((a, b) =>
+    Date.parse(a.creadoEn) - Date.parse(b.creadoEn) || Number(a.id) - Number(b.id));
+  cola.replaceChildren(...ordenados.map(tarjeta));
+  if (!ordenados.length) cola.append(nodo('p', 'Sin pedidos por preparar.', 'empty'));
+}
+
+async function actualizar() {
+  if (leyendo || trabajo.hidden) return;
+  const actual = sesion;
+  leyendo = true;
+  try {
+    const { pendientes, enPreparacion } = await consultar(COLA);
+    if (sesion !== actual) return;
+    pedidos = new Map([...pendientes, ...enPreparacion]
+      .filter(p => ['PENDIENTE', 'EN_PREPARACION'].includes(p.estado))
+      .map(p => [p.id, p]));
+    pintar();
+  } catch (error) {
+    if (sesion === actual) aviso.textContent = error.message;
+  } finally {
+    if (sesion === actual) leyendo = false;
+  }
+}
 
 function limpiar() {
   sesion++;
+  clearInterval(reloj);
+  leyendo = false;
+  pedidos.clear();
   trabajo.hidden = true;
   ingreso.hidden = true;
   $('#salir').hidden = true;
@@ -40,6 +105,8 @@ function mostrar(persona) {
   }
   trabajo.dataset.operar = String(persona.rol !== 'MOZO');
   trabajo.hidden = false;
+  actualizar();
+  reloj = setInterval(actualizar, 10000);
 }
 
 async function autenticar(operacion, variables, campo) {

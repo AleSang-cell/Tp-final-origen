@@ -2,7 +2,7 @@
 
 ## 1. Aprobación y dependencias
 
-- [ ] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-barra` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-barra`. Comprobar #14, los roles de #12 y los campos, permisos, orden y transiciones de #9 con Kloster. Confirmar el costo de los dos alias con Alejo.
+- [x] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-barra` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-barra`. Comprobar #14, los roles de #12 y los campos, permisos, orden y transiciones de #9 con Kloster. Confirmar el costo de los dos alias con Alejo.
 
 | Criterio | Nombre del test | Archivo |
 | --- | --- | --- |
@@ -25,8 +25,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 3. Cola unificada
 
-- [ ] 3.1 Escribir los tests de CA-3 a CA-5 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 3.2 Conectar la consulta con ambos alias, el orden global y un solo temporizador. Verificar CA-3 a CA-5 con los mismos tests y guardar el commit verde.
+- [x] 3.1 Escribir los tests de CA-3 a CA-5 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
+- [x] 3.2 Conectar la consulta con ambos alias, el orden global y un solo temporizador. Verificar CA-3 a CA-5 con los mismos tests y guardar el commit verde.
 
 ## 4. Avances y concurrencia
 
