@@ -2,7 +2,7 @@
 
 ## 1. Aprobación y dependencias
 
-- [ ] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-e2e` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-e2e`. La infraestructura aislada puede avanzar antes de los resolvers. Verificar #14, sitio, barra y las operaciones reales de #7 a #10 y #12 antes de los recorridos. La verificación global del frontend requiere también el panel.
+- [x] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-e2e` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-e2e`. La infraestructura aislada puede avanzar antes de los resolvers. Verificar #14, sitio, barra y las operaciones reales de #7 a #10 y #12 antes de los recorridos. La verificación global del frontend requiere también el panel.
 
 | Criterio | Nombre del test | Archivo |
 | --- | --- | --- |
@@ -19,8 +19,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 2. Aislamiento de los datos
 
-- [ ] 2.1 Escribir los tests de CA-1 a CA-3 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 2.2 Agregar solo el SDL de test y sus resolvers con la guarda de pg-mem. Verificar CA-1 a CA-3 con los mismos tests y guardar el commit verde.
+- [x] 2.1 Escribir los tests de CA-1 a CA-3 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
+- [x] 2.2 Agregar solo el SDL de test y sus resolvers con la guarda de pg-mem. Verificar CA-1 a CA-3 con los mismos tests y guardar el commit verde.
 
 ## 3. Recorridos con la API real
 
