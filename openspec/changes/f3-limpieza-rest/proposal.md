@@ -33,6 +33,6 @@ Ninguna en `openspec/specs/`. `f2-imagenes` se corrigió en un commit propio: su
   - `src/services/intentos.service.ts`, `src/graphql/resolvers/usuario.resolvers.ts` y `tests/integracion/imagenes.test.ts` (Gian).
   - `README.md` (todo el grupo).
 - **Archivos borrados**: siete de `src/routes/`, `src/validacion.ts` y `tests/legacy/`.
-- **Archivos modificados**: `src/app.ts`, `src/middleware/csrf.ts`, `src/middleware/auth.ts`, `src/tipos.ts`, `src/routes/imagenes.routes.ts` (comentario) y los compartidos de arriba.
-- **Archivos nuevos**: `tests/integracion/rutas-rest.test.ts`, `tests/seguridad/tp4-login.test.ts` y `tests/resolvers/reglas-tp4.test.ts`.
+- **Archivos modificados**: `src/app.ts`, `src/middleware/csrf.ts`, `src/middleware/auth.ts`, `src/tipos.ts`, `src/routes/imagenes.routes.ts` (comentario), `scripts/check-security.ts` (texto de AUTH-16) y los compartidos de arriba.
+- **Archivos nuevos**: `tests/integracion/rutas-rest.test.ts`, `tests/seguridad/tp4-login.test.ts`, `tests/resolvers/reglas-tp4.test.ts` y `tests/unit/intentos-devolucion.test.ts`.
 - **No se tocan** las funciones de `services/` que quedan sin uso: la lista para Kloster y Gian está en design.md.

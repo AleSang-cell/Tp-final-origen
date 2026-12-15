@@ -28,12 +28,12 @@ Orden: spec aprobada por Gian y mergeada → rama `refactor/f3-limpieza-rest` de
 
 ## 3. Tests en rojo
 
-- [ ] 3.1 `tests/integracion/rutas-rest.test.ts`: CA-1 a CA-4. `tests/seguridad/tp4-login.test.ts`: CA-11 y CA-12.
-- [ ] 3.2 Verificar que fallan los seis y por qué. Commit `test: limpieza de REST y límite simultáneo (rojo)`.
+- [ ] 3.1 `tests/integracion/rutas-rest.test.ts`: CA-1 a CA-4. `tests/seguridad/tp4-login.test.ts`: CA-11 y CA-12. `tests/unit/intentos-devolucion.test.ts`: CA-14.
+- [ ] 3.2 Verificar que fallan los siete y por qué. Commit `test: limpieza de REST y límite simultáneo (rojo)`.
 
 ## 4. Implementación en verde
 
-- [ ] 4.1 `devolverIntento` en `intentos.service.ts` y la reserva en `login`. Verificar CA-11 a CA-13, y los tests de `f2-sesion` y `f3-falla-26`. Commit `feat: límite de login con peticiones simultáneas (verde)`.
+- [ ] 4.1 `devolverIntento` en `intentos.service.ts` y la reserva en `login`; texto `detalle` de AUTH-16 en `scripts/check-security.ts`. Verificar CA-11 a CA-14, y los tests de `f2-sesion` y `f3-falla-26`. Commit `feat: límite de login con peticiones simultáneas (verde)`.
 - [ ] 4.2 Borrar las siete rutas y `src/validacion.ts`; limpiar `app.ts`, `csrf.ts`, `auth.ts` y `tipos.ts`. Verificar CA-1 a CA-4.
 - [ ] 4.3 Borrar `tests/legacy/`, actualizar los scripts de `package.json` y quitar `express-rate-limit` con `npm uninstall`.
 - [ ] 4.4 Commit `refactor: elimina la API REST del TP4 (verde)`.
