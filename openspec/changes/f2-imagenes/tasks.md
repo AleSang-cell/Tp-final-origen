@@ -6,6 +6,8 @@
 
 - [x] 2.1 `tests/integracion/imagenes.test.ts`: CA-1 a CA-9. Commit `test: subida de imágenes (rojo)`.
 
+- [ ] 2.2 `tests/integracion/imagenes.test.ts`: iniciar sesión con la mutación `login` en lugar de `POST /api/auth/login`. No cambia ningún criterio: CA-1 a CA-9 siguen en verde. La hace Alejo en `f3-limpieza-rest`, coordinada con Gian, antes de borrar REST.
+
 ## 3. Implementación en verde
 
 - [x] 3.1 `src/routes/imagenes.routes.ts` (CA-1 a CA-9).

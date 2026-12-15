@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | `tests/integracion/imagenes.test.ts` | HTTP (Supertest con `request.agent(app)`) | CA-1 a CA-9 |
 
-Los tests usan la carpeta de uploads de la configuración y borran, al terminar cada test, los archivos que guardaron (`config.uploadsDir` se lee al arrancar, así que no se puede cambiar desde el test). El login se hace por REST (`POST /api/auth/login`), para no depender del PR de sesión de GraphQL. El PNG de prueba se arma en memoria con la firma de PNG más relleno hasta el tamaño pedido.
+Los tests usan la carpeta de uploads de la configuración y borran, al terminar cada test, los archivos que guardaron (`config.uploadsDir` se lee al arrancar, así que no se puede cambiar desde el test). El login se hace con la mutación `login` (`agenteGraphQL().iniciarSesion()`): la sesión es la misma cookie `sid` que usa la ruta. Al principio se hacía por REST (`POST /api/auth/login`), para no depender del PR de sesión; esa ruta se borra con `f3-limpieza-rest`. El PNG de prueba se arma en memoria con la firma de PNG más relleno hasta el tamaño pedido.
 
 ## Risks / Trade-offs
 
