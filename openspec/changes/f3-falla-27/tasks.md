@@ -4,7 +4,9 @@ Orden: spec aprobada por Naza y mergeada → rama `feat/f3-falla-27` desde `main
 
 ## 1. Tests en rojo
 
-- [ ] 1.1 `tests/seguridad/falla-27-profundidad.test.ts`: CA-1 a CA-8. CA-4 por HTTP con `agenteGraphQL()` y `contadorConsultas`; CA-5 y CA-8 con `ejecutar()` como barista; el resto con `ejecutar()` como anónimo. Verificar que `npm exec -- vitest run tests/seguridad/falla-27-profundidad.test.ts` falla en CA-2, CA-4, CA-5 y CA-6, porque hoy no hay tope, y que CA-1, CA-3 y CA-8 pasan. CA-7 puede pasar en rojo, porque sin tope no hay mensaje de profundidad que repita el nombre: anotarlo en el PR. El rojo lo garantizan CA-2, CA-4, CA-5 y CA-6.
+- [ ] 1.1 `tests/seguridad/falla-27-profundidad.test.ts`: CA-1 a CA-8. CA-4 por HTTP con `agenteGraphQL()` y `contadorConsultas`; CA-5 y CA-8 con `ejecutar()` como barista; el resto con `ejecutar()` como anónimo. Verificar que `npm exec -- vitest run tests/seguridad/falla-27-profundidad.test.ts` falla en CA-2, CA-4 y CA-5, porque hoy no hay tope, y que CA-1, CA-3 y CA-8 pasan. El rojo lo garantizan CA-2, CA-4 y CA-5. Anotar en el PR:
+  - CA-6 pasa en rojo: la regla estándar `NoFragmentCycles` de graphql-js ya rechaza el fragmento cíclico con `GRAPHQL_VALIDATION_FAILED`. Queda como test de regresión: comprueba que la regla de profundidad, que corre junto con `NoFragmentCycles`, no cuelga el servidor con un ciclo.
+  - CA-7 falla en rojo: `pedido(id: "1")` es público y en la base de prueba devuelve `null` sin errores, así que `errors[0].extensions` no tiene `code`. Pasa en verde con el rechazo por profundidad.
 - [ ] 1.2 Commit `test: falla 27, profundidad (rojo)` con el trailer `Co-Authored-By`.
 
 ## 2. Implementación en verde
