@@ -9,7 +9,7 @@ const esquema = buildSchema(readFileSync('src/graphql/schema.graphql', 'utf8'));
 type Peticion = { operationName: string; query: string; variables: Record<string, unknown> };
 const rutas: string[] = [];
 const admin = { id: '1', usuario: 'Encargada', rol: 'ADMIN' };
-const pedido = { id: 10, mesa: 2, cliente: 'Ana', estado: 'abierto', total: 100, creado_en: '2026-12-01' };
+const pedido = { id: '10', mesa: { numero: 2 }, estado: 'PENDIENTE', total: 100, creadoEn: '2026-12-01' };
 const llamadas: Peticion[] = [];
 const respuestas = new Map<string, () => unknown>();
 const operaciones = (nombre: string) => llamadas.filter(p => p.operationName === nombre);
@@ -32,6 +32,9 @@ async function abrir(persona: typeof admin | null = admin, vista = 'pedidos') {
     }
     const peticion: Peticion = JSON.parse(String(opciones?.body));
     llamadas.push(peticion);
+    if (peticion.operationName === 'PedidosPanel' && !respuestas.has('PedidosPanel')) {
+      return Response.json({ data: { pedidos: [pedido] } });
+    }
     const respuesta = respuestas.get(peticion.operationName);
     return Response.json(respuesta ? await respuesta() : { data: { yo: null, productos: [], usuarios: [], reportePorOrigen: [] } });
   });
@@ -61,7 +64,8 @@ it('CA-1: Restaura la sesión y la vista de pedidos', async () => {
   expect(el('#admin-user').textContent).toContain(admin.usuario);
   expect(el('#vista-panel').hidden).toBe(false);
   expect(el('.tab-panel.is-active').dataset.panel).toBe('pedidos');
-  expect(rutas.filter(r => r === '/api/pedidos')).toHaveLength(1);
+  expect(operaciones('PedidosPanel')).toHaveLength(1);
+  expect(rutas).toEqual([]);
   expect(operaciones('Login')).toHaveLength(0);
   await abrir(admin, 'otra');
   expect(el('.tab-panel.is-active').dataset.panel).toBe('resumen');
@@ -71,8 +75,8 @@ it('CA-1: Restaura la sesión y la vista de pedidos', async () => {
     expect(el('.tab-panel.is-active').dataset.panel).toBe('pedidos');
     expect(el('[data-vista="usuarios"]').hidden).toBe(true);
     expect(Boolean(el('.sel-estado'))).toBe(rol === 'BARISTA');
-    expect(rutas).toEqual(['/api/pedidos']);
-    expect(llamadas.map(p => p.operationName)).toEqual(['SesionPanel']);
+    expect(rutas).toEqual([]);
+    expect(llamadas.map(p => p.operationName)).toEqual(['SesionPanel', 'PedidosPanel']);
   }
   llamadas.length = rutas.length = 0;
   await abrir({ ...admin, rol: 'CLIENTE' });
@@ -101,7 +105,7 @@ it('CA-2: Inicia y cierra sesión', async () => {
   await esperar();
   expect(operaciones('Login')).toHaveLength(3);
   expect(operaciones('Login').at(-1)?.variables).toEqual({ usuario: admin.usuario, contrasena: ' con espacios ' });
-  expect(el('#tabla-pedidos').textContent).toContain('Ana');
+  expect(el('#tabla-pedidos tbody td').textContent).toBe('10');
   respuestas.set('Logout', () => ({ data: { logout: true } }));
   el('#btn-logout').click();
   await esperar();
@@ -344,4 +348,53 @@ it('CA-13: Comparte el resumen de ventas', async () => {
     expect(el(id).textContent).toContain('—');
     expect(el(id).textContent).not.toMatch(/Pocillo|PASTELERIA|undefined|null/);
   }
+});
+
+it('CA-3: Muestra la lista sin pedir ítems', async () => {
+  respuestas.set('PedidosPanel', () => ({ data: { pedidos: [pedido, { ...pedido, id: '11', mesa: null }] } }));
+  await abrir();
+  const op = operaciones('PedidosPanel')[0];
+  expect(op.query).not.toContain('items');
+  expect(op.query).toContain('creadoEn');
+  expect(el('#tabla-pedidos').textContent).toContain('Retiro en barra');
+  expect(el('#tabla-pedidos').textContent).toContain('2026');
+  respuestas.set('PedidosPanel', () => ({ data: { pedidos: [] } }));
+  el('#btn-refrescar').click();
+  await esperar();
+  expect(el('#tabla-pedidos').textContent).toContain('No hay pedidos');
+  respuestas.set('PedidosPanel', () => rechazo('FORBIDDEN'));
+  el('#btn-refrescar').click();
+  await esperar();
+  expect(el('#panel-feedback').textContent).toContain('FORBIDDEN');
+});
+
+it('CA-4: Cambia solo el pedido elegido', async () => {
+  respuestas.set('PedidosPanel', () => ({ data: { pedidos: [pedido, { ...pedido, id: '11' }] } }));
+  respuestas.set('CambiarEstadoPanel', () => ({ data: { cambiarEstadoPedido: { id: '10', estado: 'EN_PREPARACION' } } }));
+  await abrir();
+  cambiar('[data-pedido="10"]', 'EN_PREPARACION');
+  expect(campo('[data-pedido="10"]').disabled).toBe(true);
+  cambiar('[data-pedido="10"]', 'EN_PREPARACION');
+  await esperar();
+  expect(operaciones('CambiarEstadoPanel').map(p => p.variables)).toEqual([{ id: '10', estado: 'EN_PREPARACION' }]);
+  expect(operaciones('PedidosPanel')).toHaveLength(1);
+  expect(campo('[data-pedido="11"]').value).toBe('PENDIENTE');
+  for (const tabla of ['#tabla-pedidos', '#tabla-ultimos']) {
+    expect(el(tabla + ' tbody').textContent).toContain('EN_PREPARACION');
+  }
+});
+
+it('CA-5: Evita cambios inválidos y recupera la fila', async () => {
+  await abrir();
+  cambiar('.sel-estado', 'LISTO');
+  expect(operaciones('CambiarEstadoPanel')).toHaveLength(0);
+  for (const code of ['BAD_USER_INPUT', 'FORBIDDEN', 'NOT_FOUND']) {
+    respuestas.set('CambiarEstadoPanel', () => rechazo(code));
+    cambiar('.sel-estado', 'CANCELADO');
+    await esperar();
+    expect(el('#panel-feedback').textContent).toContain('<b>' + code + '</b>');
+    expect(campo('.sel-estado').value).toBe('PENDIENTE');
+  }
+  expect(operaciones('CambiarEstadoPanel')).toHaveLength(3);
+  expect(operaciones('PedidosPanel')).toHaveLength(4);
 });
