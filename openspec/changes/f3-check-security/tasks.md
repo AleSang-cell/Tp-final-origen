@@ -4,12 +4,12 @@ Orden: spec aprobada por Gian y mergeada → rama `feat/f3-check-security` desde
 
 ## 1. Tests en rojo
 
-- [ ] 1.1 `tests/unit/check-security.test.ts`: las funciones que copian el proyecto, aplican la limpieza y borran la copia, más CA-1 a CA-4 (importación, ejecución y archivos faltantes).
-- [ ] 1.2 Mismo archivo: CA-5 a CA-8 (controles después de REST), con CA-7 como `it.each` sobre los 12 controles de su tabla.
-- [ ] 1.3 Mismo archivo: CA-9 a CA-13 (diagnóstico).
-- [ ] 1.4 Mismo archivo: CA-14 a CA-17 (controles de GraphQL).
-- [ ] 1.5 Verificar que `npm exec -- vitest run tests/unit/check-security.test.ts` falla porque el script no exporta nada y se ejecuta al importarse. CA-2 ya pasa y queda como regresión.
-- [ ] 1.6 Commit `test: check-security sin REST (rojo)` con el trailer `Co-Authored-By`.
+- [x] 1.1 `tests/unit/check-security.test.ts`: las funciones que copian el proyecto, aplican la limpieza y borran la copia, más CA-1 a CA-4 (importación, ejecución y archivos faltantes).
+- [x] 1.2 Mismo archivo: CA-5 a CA-8 (controles después de REST), con CA-7 como `it.each` sobre los 12 controles de su tabla.
+- [x] 1.3 Mismo archivo: CA-9 a CA-13 (diagnóstico).
+- [x] 1.4 Mismo archivo: CA-14 a CA-17 (controles de GraphQL).
+- [x] 1.5 Verificar que `npm exec -- vitest run tests/unit/check-security.test.ts` falla porque el script no exporta nada y se ejecuta al importarse. CA-2 ya pasa y queda como regresión.
+- [x] 1.6 Commit `test: check-security sin REST (rojo)` con el trailer `Co-Authored-By`.
 
 ## 2. Implementación en verde
 
