@@ -33,9 +33,9 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 4. Carrito, alta y seguimiento
 
-- [ ] 4.1 Comprobar que Kloster integró los resolvers de #7 y #8 en `main`. Conservar el flujo REST de pedidos hasta entonces. Ejecutar CA-3 como regresión del carrito y registrar su resultado real.
-- [ ] 4.2 Escribir CA-4 a CA-6 y verificar que fallen por la falta de integración GraphQL. Guardar el commit rojo junto con CA-3.
-- [ ] 4.3 Integrar `crearPedido` y `pedido` con el formulario y el detalle. Verificar CA-3 a CA-6 sin cambiar tests y guardar el commit verde.
+- [x] 4.1 Comprobar que Kloster integró los resolvers de #7 y #8 en `main`. Conservar el flujo REST de pedidos hasta entonces. Ejecutar CA-3 como regresión del carrito y registrar su resultado real.
+- [x] 4.2 Escribir CA-4 a CA-6 y verificar que fallen por la falta de integración GraphQL. Guardar el commit rojo junto con CA-3.
+- [x] 4.3 Integrar `crearPedido` y `pedido` con el formulario y el detalle. Verificar CA-3 a CA-6 sin cambiar tests y guardar el commit verde.
 
 ## 5. Integración
 

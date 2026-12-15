@@ -6,7 +6,6 @@ import { consultar } from './graphql.js';
 (function () {
   'use strict';
 
-  var API = '/api';
   var CARRITO_KEY = 'origen.carrito';
 
   var estado = {
@@ -52,62 +51,6 @@ import { consultar } from './graphql.js';
   /** Párrafo de "lista vacía" que se usa en varias secciones. */
   function vacio(texto) {
     return crear('p', { className: 'empty', text: texto });
-  }
-
-  /* ------------------------------------------------------------- anti-CSRF */
-  var tokenCsrf = null;
-
-  /** Pide el token anti-CSRF al servidor (y lo guarda para reusarlo). */
-  function obtenerTokenCsrf(renovar) {
-    if (tokenCsrf && !renovar) return Promise.resolve(tokenCsrf);
-    return fetch(API + '/csrf-token')
-      .then(function (res) { return res.json(); })
-      .then(function (data) {
-        tokenCsrf = data.token || null;
-        return tokenCsrf;
-      });
-  }
-
-  function pedir(url, opciones) {
-    return fetch(API + url, opciones).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: res.ok, status: res.status, data: data };
-      });
-    });
-  }
-
-  /** Copia las opciones del fetch agregando la cabecera X-CSRF-Token. */
-  function conToken(opciones, token) {
-    var cabeceras = Object.assign({}, opciones.headers || {}, { 'X-CSRF-Token': token || '' });
-    return Object.assign({}, opciones, { headers: cabeceras });
-  }
-
-  /**
-   * Hace una petición a la API. Las que cambian estado (POST, PUT, PATCH,
-   * DELETE) llevan el token anti-CSRF; si el servidor lo rechaza (por ejemplo,
-   * porque cambió la sesión) se pide uno nuevo y se reintenta una vez.
-   */
-  function api(url, opciones) {
-    var op = opciones || {};
-    var metodo = (op.method || 'GET').toUpperCase();
-    if (metodo === 'GET' || metodo === 'HEAD') return pedir(url, op);
-
-    return obtenerTokenCsrf(false).then(function (token) {
-      return pedir(url, conToken(op, token));
-    }).then(function (resp) {
-      if (resp.status !== 403) return resp;
-      return obtenerTokenCsrf(true).then(function (token) {
-        return pedir(url, conToken(op, token));
-      });
-    });
-  }
-
-  function postJSON(url, cuerpo) {
-    return api(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cuerpo || {}),
-    });
   }
 
   function guardarCarrito() {
@@ -289,35 +232,78 @@ import { consultar } from './graphql.js';
   }
 
   /* ---------------------------------------------------------------- pedidos */
-  function enviarPedido(evento) {
-    evento.preventDefault();
-    var feedback = $('#pedido-feedback');
-    feedback.className = 'form-feedback';
-    feedback.textContent = 'Enviando…';
+  const CREAR_PEDIDO = {
+    operationName: 'CrearPedido',
+    query: `mutation CrearPedido($input: NuevoPedidoInput!) {
+      crearPedido(input: $input) { id total mesa { numero } }
+    }`,
+  };
+  const SEGUIMIENTO = {
+    operationName: 'Seguimiento',
+    query: `query Seguimiento($id: ID!) {
+      pedido(id: $id) { id estado total mesa { numero } items { producto { nombre } cantidad subtotal } }
+    }`,
+  };
+  const destino = p => p.mesa ? 'Mesa ' + p.mesa.numero : 'Retiro en barra';
+  let consulta = 0;
 
-    postJSON('/pedidos', {
-      mesa: $('#pedido-mesa').value,
-      cliente: $('#pedido-cliente').value,
-      items: estado.carrito.map(function (item) {
-        return { productoId: item.id, cantidad: item.cantidad };
-      }),
-    }).then(function (resp) {
-      if (!resp.ok) {
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No pudimos enviar el pedido: ' + (resp.data.error || 'error desconocido');
-        return;
-      }
+  async function enviarPedido(evento) {
+    evento.preventDefault();
+    if (estado.enviando) return;
+    const feedback = $('#pedido-feedback');
+    const mesa = $('#pedido-mesa');
+    feedback.className = 'form-feedback is-error';
+    if (!estado.carrito.length || !mesa.checkValidity()) {
+      feedback.textContent = 'Agregá productos y elegí una mesa válida o dejala vacía para retirar.';
+      return;
+    }
+    const input = {
+      mesaId: mesa.value ? mesa.valueAsNumber : null,
+      items: estado.carrito.map(item => ({ productoId: String(item.id), cantidad: item.cantidad })),
+    };
+    estado.enviando = true;
+    const boton = $('#form-pedido button');
+    boton.disabled = mesa.disabled = true;
+    feedback.textContent = 'Enviando…';
+    try {
+      const { crearPedido: pedido } = await consultar(CREAR_PEDIDO, { input });
       feedback.className = 'form-feedback is-ok';
-      feedback.textContent = '¡Pedido #' + resp.data.id + ' recibido! Total ' + money(resp.data.total) +
-        '. Te atendemos en la mesa ' + resp.data.mesa + '.';
+      feedback.textContent = `Pedido #${pedido.id} recibido. Total ${money(pedido.total)} · ${destino(pedido)}`;
       estado.carrito = [];
       guardarCarrito();
       renderCarrito();
       $('#form-pedido').reset();
-    }).catch(function () {
-      feedback.className = 'form-feedback is-error';
-      feedback.textContent = 'Error de conexión con el servidor.';
-    });
+      consulta++;
+      $('#seguimiento-id').value = pedido.id;
+      $('#detalle-pedido').replaceChildren();
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      estado.enviando = boton.disabled = mesa.disabled = false;
+    }
+  }
+
+  async function seguirPedido(evento) {
+    evento.preventDefault();
+    const version = ++consulta;
+    const detalle = $('#detalle-pedido');
+    detalle.textContent = 'Consultando…';
+    try {
+      const { pedido } = await consultar(SEGUIMIENTO, { id: $('#seguimiento-id').value.trim() });
+      if (version !== consulta) return;
+      if (!pedido) {
+        detalle.textContent = 'No encontramos ese pedido.';
+        return;
+      }
+      detalle.replaceChildren(
+        crear('strong', { text: `#${pedido.id} · ${pedido.estado} · ${destino(pedido)}` }),
+        crear('ul', null, pedido.items.map(i =>
+          crear('li', { text: `${i.cantidad} × ${i.producto.nombre} · ${money(i.subtotal)}` }))),
+        crear('strong', { text: 'Total ' + money(pedido.total) })
+      );
+    } catch (error) {
+      if (version === consulta) detalle.textContent = error.message;
+    }
   }
 
   /* --------------------------------------------------------------- sesión */
@@ -332,7 +318,6 @@ import { consultar } from './graphql.js';
 
   function mostrarSesion(persona) {
     estado.persona = persona;
-    tokenCsrf = null;
     $('#form-login').hidden = !!persona;
     $('#sesion-activa').hidden = !persona;
     $('#sesion-usuario').textContent = persona?.usuario || '';
@@ -475,13 +460,13 @@ import { consultar } from './graphql.js';
     // Carrito (delegación de eventos)
     $('#productos-grid').addEventListener('click', function (e) {
       var btn = e.target.closest('.btn-agregar');
-      if (!btn) return;
+      if (!btn || estado.enviando) return;
       agregarAlCarrito(btn.getAttribute('data-id'));
     });
 
     $('#carrito').addEventListener('click', function (e) {
       var btn = e.target.closest('button');
-      if (!btn) return;
+      if (!btn || estado.enviando) return;
       var i = Number(btn.getAttribute('data-i'));
       var accion = btn.getAttribute('data-acc');
       if (accion === 'mas') cambiarCantidad(i, 1);
@@ -489,6 +474,7 @@ import { consultar } from './graphql.js';
       else if (accion === 'quitar') quitarDelCarrito(i);
     });
 
+    $('#form-seguimiento').addEventListener('submit', seguirPedido);
     $('#form-pedido').addEventListener('submit', enviarPedido);
     $('#form-login').addEventListener('submit', cambiarSesion);
     $('#salir').addEventListener('click', cambiarSesion);
