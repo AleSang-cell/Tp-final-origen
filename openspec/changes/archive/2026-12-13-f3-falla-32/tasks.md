@@ -15,7 +15,7 @@ Orden: spec aprobada por Naza y mergeada → rama `feat/f3-falla-32` desde `main
 
 ## 3. Verificación y documentación
 
-- [ ] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde. Verificar en especial que los tests legacy de REST que mandan cuerpos grandes o JSON roto a `/api` siguen respondiendo como antes.
+- [x] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde. Verificar en especial que los tests legacy de REST que mandan cuerpos grandes o JSON roto a `/api` siguen respondiendo como antes. Cierre (15/12): los tests legacy se eliminaron en `f3-limpieza-rest`. Esos casos los cubren hoy, en la única ruta REST con cuerpo, el CA-8 de `tests/integracion/imagenes.test.ts` (413) y el CA-10 de `tests/seguridad/tp4-infra.test.ts` (JSON ilegible).
 - [x] 3.2 Observar la falla a mano en localhost con `curl`, mandando un documento de 200 KB y otro comprimido con gzip. Antes del fix, la respuesta no tiene formato GraphQL. Después del fix, es 413 con `errors`. Guardar la evidencia.
 - [x] 3.3 Sección 32 de SEGURIDAD-GRAPHQL.md: qué es, cómo se observó (incluido el caso gzip), cómo se corrigió, qué test la cubre y la reflexión para un proyecto real (por ejemplo, el límite también en el proxy inverso). Verificar que la sección ya no dice «Pendiente».
 

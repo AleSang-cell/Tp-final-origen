@@ -16,8 +16,8 @@ Orden: spec aprobada por Naza y mergeada → rama `feat/f3-errores` desde `main`
 
 ## 3. Verificación
 
-- [ ] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde. Verificar en especial que siguen pasando los CA-2 y CA-3 de `tests/integracion/endpoint.test.ts` y los tests de errores de la pieza 0.B.
-- [ ] 3.2 Revisar a mano en localhost (`docker compose up -d --build`) una consulta mal escrita y una con variables inválidas, y comprobar en las DevTools que los mensajes son los fijos. Guardar el resultado para el PR.
+- [x] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde. Verificar en especial que siguen pasando los CA-2 y CA-3 de `tests/integracion/endpoint.test.ts` y los tests de errores de la pieza 0.B.
+- [x] 3.2 Revisar a mano en localhost (`docker compose up -d --build`) una consulta mal escrita y una con variables inválidas, y comprobar en las DevTools que los mensajes son los fijos. Guardar el resultado para el PR.
 
 ## Workflow follow-up
 

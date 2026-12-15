@@ -16,7 +16,7 @@ Orden: spec aprobada por Naza y mergeada, con `f3-falla-25` ya implementada → 
 
 ## 3. Verificación y documentación
 
-- [ ] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde.
+- [x] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde.
 - [x] 3.2 Observar la falla a mano en localhost con `curl`. Antes del fix, `mutation { cambiarRo }` devuelve «Did you mean "cambiarRol"?» y una variable de enum mal escrita sugiere el valor correcto. Después del fix, ninguna de las dos sugiere nada. Guardar la evidencia.
 - [x] 3.3 Sección 31 de SEGURIDAD-GRAPHQL.md: qué es, cómo se observó (incluido que la opción de Apollo sola no alcanza para las variables), cómo se corrigió, qué test la cubre y la reflexión para un proyecto real. Verificar que la sección ya no dice «Pendiente».
 

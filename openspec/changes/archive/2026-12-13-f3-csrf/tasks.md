@@ -16,8 +16,8 @@ Orden: spec aprobada por Naza y mergeada → rama `feat/f3-csrf` desde `main` ac
 
 ## 3. Verificación
 
-- [ ] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde. Verificar en especial `tests/integracion/endpoint.test.ts` (CA-3 usa `apollo-require-preflight`) y los tests de resolvers que usan `ejecutar()`.
-- [ ] 3.2 Probar a mano en localhost (`docker compose up -d --build`) que el sitio sigue cargando por `/graphql`. Desde otra página o desde `curl` con `Origin` ajeno, verificar el 403. Guardar la evidencia para la sección de CSRF de SEGURIDAD-GRAPHQL.md.
+- [x] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde. Verificar en especial `tests/integracion/endpoint.test.ts` (CA-3 usa `apollo-require-preflight`) y los tests de resolvers que usan `ejecutar()`.
+- [x] 3.2 Probar a mano en localhost (`docker compose up -d --build`) que el sitio sigue cargando por `/graphql`. Desde otra página o desde `curl` con `Origin` ajeno, verificar el 403. Guardar la evidencia para la sección de CSRF de SEGURIDAD-GRAPHQL.md. Cierre (15/12): SEGURIDAD-GRAPHQL.md cubre solo las fallas 25 a 32 y no tiene sección de CSRF, así que la evidencia va en el PR.
 
 ## Workflow follow-up
 

@@ -15,7 +15,7 @@ Orden: spec aprobada por Naza y mergeada → rama `feat/f3-falla-29` desde `main
 
 ## 3. Verificación y documentación
 
-- [ ] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde.
+- [x] 3.1 `npm test`, `npm run test:seguridad`, `npm run typecheck` y `npm run check:security` en verde.
 - [x] 3.2 Observar la falla a mano en localhost con `curl`, mandando un arreglo de operaciones a `/graphql`. Antes del fix, con `allowBatchedHttpRequests: true` en una prueba local que no se commitea, se ejecutan todas. Después del fix, se rechaza con el mensaje propio. Guardar la evidencia.
 - [x] 3.3 Sección 29 de SEGURIDAD-GRAPHQL.md: qué es, cómo se observó, cómo se corrigió (las dos capas), qué test la cubre y la reflexión para un proyecto real. Verificar que la sección ya no dice «Pendiente».
 
