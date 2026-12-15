@@ -1,11 +1,29 @@
+import config from '../../config';
+import { enMemoria, restaurarBaseEnMemoria } from '../../db';
+import { inicializarBase } from '../../inicializar';
+import { sesiones } from '../../middleware/sesion';
+import { reiniciarIntentos } from '../../services/intentos.service';
+import { prohibido } from '../errores';
 import type { ResolversDeDominio } from './tipos';
 
-/**
- * Resolvers del dominio "test".
- * Dueño: Naza (Fase 4). Solo se carga con NODE_ENV=test (resetear y sembrar).
- *
- * Exporta sus pedazos de Query, Mutation y de sus tipos, por ejemplo:
- *   { Query: { ... }, Mutation: { ... }, Pedido: { mesa: ... } }
- * El índice (index.ts) los une: no hace falta tocarlo.
- */
-export const resolversTest: ResolversDeDominio = {};
+function exigirBaseAislada(): void {
+  if (config.nodeEnv !== 'test' || !enMemoria) throw prohibido();
+}
+
+export const resolversTest = {
+  Mutation: {
+    resetear(): boolean {
+      exigirBaseAislada();
+      restaurarBaseEnMemoria();
+      // Las cookies y los límites de ingreso se validan contra registros fuera de pg-mem.
+      sesiones.clear();
+      reiniciarIntentos();
+      return true;
+    },
+    async sembrar(): Promise<boolean> {
+      exigirBaseAislada();
+      await inicializarBase();
+      return true;
+    },
+  },
+} satisfies ResolversDeDominio;

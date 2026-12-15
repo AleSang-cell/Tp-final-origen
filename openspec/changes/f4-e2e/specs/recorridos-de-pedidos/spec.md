@@ -64,7 +64,7 @@ Playwright MUST arrancar un servidor de prueba propio, reiniciar y sembrar antes
 #### Scenario: CA-4 · El cliente crea y consulta un pedido
 
 - **GIVEN** Dado un navegador limpio, catálogo sembrado y mesa 4.
-- **WHEN** Cuando un visitante agrega dos Espresso Mediano Colombia y un Muffin de chocolate, elige la mesa y confirma desde la página.
+- **WHEN** Cuando un visitante agrega dos Espresso Mediano Colombia y un Muffin de chocolate, elige la mesa en el campo numérico con nombre accesible «Mesa» y confirma desde la página.
 - **THEN** Entonces aparece un único ID, el total de $17.220 del ejemplo de #7 y el carrito vacío. El seguimiento de ese ID y `pedido(id)` confirman PENDIENTE, mesa 4, cantidades y total.
 
 #### Scenario: CA-5 · La barista lleva a LISTO el pedido del cliente

@@ -1,0 +1,5 @@
+# Exclusivo de NODE_ENV=test. El servidor de producción no incorpora este archivo.
+extend type Mutation {
+  resetear: Boolean!
+  sembrar: Boolean!
+}

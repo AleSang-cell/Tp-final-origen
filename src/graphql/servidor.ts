@@ -47,9 +47,17 @@ export function leerEsquema(entorno: string = config.nodeEnv): string {
  * el servidor de producción sin cambiar NODE_ENV del proceso (spec f3-falla-25).
  */
 export function crearServidorApollo(entorno: string = config.nodeEnv): ApolloServer<Contexto> {
+  // Vitest también crea servidores de producción y desarrollo en un proceso de test.
+  // El mapa global se comparte entre instancias. Filtrar sobre una copia.
+  const efectivos = { ...resolvers };
+  if (entorno !== 'test') {
+    efectivos.Mutation = { ...resolvers.Mutation };
+    delete efectivos.Mutation.resetear;
+    delete efectivos.Mutation.sembrar;
+  }
   return new ApolloServer<Contexto>({
     typeDefs: leerEsquema(entorno),
-    resolvers: resolvers as ResolversApollo,
+    resolvers: efectivos as ResolversApollo,
     // Nunca mandar el stack trace al cliente (fallas 21-22 del TP4).
     includeStacktraceInErrorResponses: false,
     // Mensajes fijos en castellano y sin detalle interno (spec f3-errores).
