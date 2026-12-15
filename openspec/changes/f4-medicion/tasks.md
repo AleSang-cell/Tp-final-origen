@@ -2,7 +2,7 @@
 
 ## 1. Aprobación y dependencias
 
-- [ ] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-medicion` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-medicion`. Esperar el panel integrado y comprobar con la API real que el listado y el cambio de estado funcionan en la misma revisión.
+- [x] 1.1 Confirmar la revisión de Alejo y la integración de `spec/f4-medicion` en `main` antes de escribir tests. Partir de `main` actualizado para `feat/f4-medicion`. Esperar el panel integrado y comprobar con la API real que el listado y el cambio de estado funcionan en la misma revisión.
 
 | Criterio | Nombre del test | Archivo |
 | --- | --- | --- |
@@ -16,8 +16,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 2. Mediciones comparables
 
-- [ ] 2.1 Escribir los tests de CA-1 a CA-3 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 2.2 Realizar las dos mediciones y documentar las solicitudes observadas, manteniendo la referencia de 0.D. Verificar CA-1 a CA-3 con los mismos tests y guardar el commit verde.
+- [x] 2.1 Escribir los tests de CA-1 a CA-3 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
+- [x] 2.2 Realizar las dos mediciones y documentar las solicitudes observadas, manteniendo la referencia de 0.D. Verificar CA-1 a CA-3 con los mismos tests y guardar el commit verde.
 
 ## 3. Evidencia y conclusiones
 
