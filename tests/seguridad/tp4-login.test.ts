@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from 'vitest';
 
 import * as db from '../../src/db';
 import { USUARIOS_INICIALES } from '../../src/inicializar';
 import { reiniciarIntentos } from '../../src/services/intentos.service';
+import * as usuarios from '../../src/services/usuarios.service';
 import { agenteGraphQL, codigoDeError, ejecutar } from '../helpers/graphql';
 import { prepararBase, cerrarBase } from '../helpers/base';
 
@@ -13,6 +14,9 @@ import { prepararBase, cerrarBase } from '../helpers/base';
 
 beforeAll(prepararBase);
 beforeEach(reiniciarIntentos);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 afterAll(cerrarBase);
 
 const LOGIN = `
@@ -53,7 +57,43 @@ describe('F3 · Login del TP4: inyección SQL y contraseñas', () => {
   });
 });
 
+/**
+ * Manda a la vez 60 login equivocados. La comparación de contraseñas se
+ * reemplaza por una que tarda: así las 60 peticiones coinciden siempre y el
+ * resultado no depende de la velocidad de bcrypt.
+ */
+async function sesentaALaVez(usuario: (i: number) => string) {
+  const comparar = vi.spyOn(usuarios, 'autenticar').mockImplementation(async () => {
+    await new Promise((listo) => setTimeout(listo, 500));
+    return null;
+  });
+  const agente = agenteGraphQL();
+
+  const respuestas = await Promise.all(
+    Array.from({ length: 60 }, (_, i) => agente.consultar(LOGIN, { usuario: usuario(i), contrasena: `mala-${i}` }))
+  );
+
+  const cuantas = (codigo: string) => respuestas.filter((r) => codigoDeError(r) === codigo).length;
+  return {
+    comparaciones: comparar.mock.calls.length,
+    rechazadas: cuantas('UNAUTHENTICATED'),
+    limitadas: cuantas('TOO_MANY_REQUESTS'),
+  };
+}
+
 describe('F3 · Login del TP4: límite de intentos', () => {
+  it('CA-11: de 60 intentos a la vez contra una cuenta se comparan 5', async () => {
+    const r = await sesentaALaVez(() => 'valentina');
+
+    expect(r).toEqual({ comparaciones: 5, rechazadas: 5, limitadas: 55 });
+  });
+
+  it('CA-12: de 60 intentos a la vez contra cuentas distintas se comparan 30', async () => {
+    const r = await sesentaALaVez((i) => `usuario-${i}`);
+
+    expect(r).toEqual({ comparaciones: 30, rechazadas: 30, limitadas: 30 });
+  });
+
   it('CA-13: un login correcto devuelve su lugar', async () => {
     const entrar = (contrasena: string) => ejecutar(LOGIN, { usuario: 'valentina', contrasena });
     for (let i = 0; i < 4; i += 1) {
