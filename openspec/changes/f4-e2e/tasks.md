@@ -29,8 +29,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 4. Regresiones del frontend del TP4
 
-- [ ] 4.1 Escribir los tests de CA-6 a CA-8 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 4.2 Completar en los archivos públicos los ajustes detectados por las regresiones del TP4. Verificar CA-6 a CA-8 con los mismos tests y guardar el commit verde.
+- [x] 4.1 Escribir los tests de CA-6 a CA-8 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
+- [x] 4.2 Completar en los archivos públicos los ajustes detectados por las regresiones del TP4. Verificar CA-6 a CA-8 con los mismos tests y guardar el commit verde.
 
 ## 5. Integración
 

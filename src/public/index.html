@@ -170,18 +170,21 @@
 
         <form class="card form-card" id="form-pedido" novalidate>
           <h3>Datos del pedido</h3>
-          <div class="grid-2">
-            <label class="field">
-              <span>Mesa</span>
-              <input type="text" id="pedido-mesa" name="mesa" required minlength="1" maxlength="10" placeholder="Ej: 4">
-            </label>
-            <label class="field">
-              <span>Tu nombre</span>
-              <input type="text" id="pedido-cliente" name="cliente" required minlength="2" maxlength="40" placeholder="Ej: Ana">
-            </label>
-          </div>
+          <label class="field">
+            <span>Mesa (1 a 12) · dejá vacío para retirar en barra</span>
+            <input type="number" id="pedido-mesa" min="1" max="12" step="1" placeholder="Retiro en barra">
+          </label>
           <button type="submit" class="btn btn-primary btn-block">Enviar pedido a la barra</button>
-          <p class="form-feedback" id="pedido-feedback"></p>
+          <p class="form-feedback" id="pedido-feedback" role="status"></p>
+        </form>
+
+        <form class="card form-card mt" id="form-seguimiento">
+          <h3>Seguimiento</h3>
+          <label class="field"><span>Número de pedido</span>
+            <input id="seguimiento-id" inputmode="numeric" pattern="[0-9]{1,9}" required>
+          </label>
+          <button class="btn btn-ghost" type="submit">Consultar estado</button>
+          <div id="detalle-pedido" role="status"></div>
         </form>
       </div>
 

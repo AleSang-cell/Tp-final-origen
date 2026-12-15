@@ -48,8 +48,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 6. Pedidos
 
-- [ ] 6.1 Verificar que Kloster integró `pedidos`, `cambiarEstadoPedido` y los campos de mesa. Escribir CA-3 a CA-5, comprobar el fallo y guardar el commit rojo.
-- [ ] 6.2 Integrar listado y transiciones. Verificar CA-3 a CA-5 sin cambios y guardar el commit verde. Repetir CA-1 con el listado real.
+- [x] 6.1 Verificar que Kloster integró `pedidos`, `cambiarEstadoPedido` y los campos de mesa. Escribir CA-3 a CA-5, comprobar el fallo y guardar el commit rojo.
+- [x] 6.2 Integrar listado y transiciones. Verificar CA-3 a CA-5 sin cambios y guardar el commit verde. Repetir CA-1 con el listado real.
 
 ## 7. Integración
 
