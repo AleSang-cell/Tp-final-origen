@@ -43,3 +43,30 @@ it('CA-3: Aísla un único cambio de estado', () => {
   expect(cambio).not.toContain('SesionPanel');
   expect(fila('GraphQL · cambio')[1]).toContain('EN_PREPARACION');
 });
+
+it('CA-4: Relaciona cada conteo con una captura distinta', () => {
+  const usadas = new Set<string>();
+  for (const tecnologia of ['REST', 'GraphQL']) {
+    for (const accion of ['carga', 'cambio']) {
+      const enlace = fila(tecnologia + ' · ' + accion)[7];
+      const ruta = 'docs/mediciones/' + tecnologia.toLowerCase() + '-' +
+        (accion === 'carga' ? 'carga-pedidos' : 'cambio-estado') + '.png';
+      expect(enlace).toContain('(' + ruta + ')');
+      expect(readFileSync(ruta).subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+      usadas.add(ruta);
+    }
+  }
+  expect(usadas.size).toBe(4);
+  expect(fila('GraphQL · carga')[4]).toEqual(fila('GraphQL · cambio')[4]);
+});
+
+it('CA-5: Explica diferencias verificables por acción', () => {
+  for (const dato of ['Cache-Control', 'ETag', 'errors', 'BAD_USER_INPUT', '/api/admin/imagenes', 'Base64', 'CSRF']) {
+    expect(informe).toContain(dato);
+  }
+  for (const accion of ['carga', 'cambio']) {
+    const rest = fila('REST · ' + accion)[5];
+    const graphql = fila('GraphQL · ' + accion)[5];
+    expect(informe).toContain(accion + ' pasó de ' + rest + ' a ' + graphql);
+  }
+});
