@@ -54,13 +54,13 @@ El panel SHALL recuperar la sesión al iniciar, respetar la vista seleccionada y
 
 - **GIVEN** Dada `/admin.html?vista=pedidos` y una cookie de ADMIN.
 - **WHEN** Cuando se recarga la página.
-- **THEN** Entonces `yo` recupera `id`, `usuario` y `rol` mediante la cookie `sid`. Se ve Pedidos sin otro login y se inicia una sola carga del listado. Una vista ajena a la lista permitida cae en la vista inicial.
+- **THEN** Entonces `yo` recupera `id`, `usuario` y `rol` mediante la cookie `sid`. Se ve Pedidos sin otro login y se inicia una sola carga del listado con `PedidosPanel` sin consultar `/api/pedidos`. Una vista ajena a la lista permitida cae en la vista inicial.
 
 #### Scenario: CA-2 · Inicia y cierra sesión
 
 - **GIVEN** Dado `yo: null` o una sesión vencida.
 - **WHEN** Cuando se ingresa con credenciales válidas y luego se cierra sesión.
-- **THEN** Entonces `login` envía `usuario` y `contrasena` en variables. El panel solo pide datos protegidos tras verificar el rol. `logout` retira del DOM los datos privados. `UNAUTHENTICATED` vuelve al ingreso y `TOO_MANY_REQUESTS` informa el error sin reintentar.
+- **THEN** Entonces `login` envía `usuario` y `contrasena` en variables. El panel solo pide datos protegidos tras verificar el rol. Tras el ingreso se verifica el ID de un pedido visible (el SDL no expone el nombre del cliente). `logout` retira del DOM los datos privados. `UNAUTHENTICATED` vuelve al ingreso y `TOO_MANY_REQUESTS` informa el error sin reintentar.
 
 #### Scenario: CA-3 · Muestra la lista sin pedir ítems
 
