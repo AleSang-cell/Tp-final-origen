@@ -192,3 +192,81 @@ it('CA-10: Recupera el borrador tras un rechazo', async () => {
   expect(campo('#resena-texto').value).toBe('Borrador');
   expect(operaciones('CrearResena')).toHaveLength(2);
 });
+
+async function conCarrito() {
+  respuestas.set('Menu', () => ({ data: { productos: [cafe] } }));
+  await abrir();
+  el('.btn-agregar').click();
+  el('.btn-agregar').click();
+}
+
+it('CA-3: Recupera y edita el carrito', async () => {
+  await conCarrito();
+  await abrir();
+  expect(document.querySelectorAll('.cart-item')).toHaveLength(1);
+  expect(el('.qty-control span').textContent).toBe('2');
+  expect(el('#resumen-total').textContent).toMatch(/11\.?480/);
+  el('[data-acc="menos"]').click();
+  expect(el('#resumen-total').textContent).toMatch(/5\.?740/);
+  el('[data-acc="quitar"]').click();
+  expect(localStorage.getItem('origen.carrito')).toBe('[]');
+  expect(el('#resumen-total').textContent).toMatch(/0,00/);
+});
+
+it('CA-4: Crea un pedido de mesa o para retirar', async () => {
+  for (const mesaId of [4, null]) {
+    await conCarrito();
+    campo('#pedido-mesa').value = mesaId ? '4' : '';
+    respuestas.set('CrearPedido', () => ({ data: { crearPedido: {
+      id: '79', total: 9876, mesa: mesaId ? { numero: 4 } : null,
+    } } }));
+    enviar('#form-pedido');
+    enviar('#form-pedido');
+    await esperar();
+    expect(operaciones('CrearPedido').at(-1)?.variables).toEqual({
+      input: { mesaId, items: [{ productoId: '1', cantidad: 2 }] },
+    });
+    expect(el('#pedido-feedback').textContent).toMatch(/#79.*9\.?876/);
+    expect(el('#pedido-feedback').textContent).toMatch(mesaId ? /mesa 4/i : /retiro en barra/i);
+    expect(campo('#seguimiento-id').value).toBe('79');
+    expect(localStorage.getItem('origen.carrito')).toBe('[]');
+    expect(campo('#pedido-mesa').value).toBe('');
+  }
+  expect(operaciones('CrearPedido')).toHaveLength(2);
+});
+
+it('CA-5: Conserva el pedido rechazado', async () => {
+  await conCarrito();
+  const guardado = localStorage.getItem('origen.carrito');
+  campo('#pedido-mesa').value = '4';
+  respuestas.set('CrearPedido', () => ({ ...rechazo('BAD_USER_INPUT'), data: { crearPedido: { id: '1' } } }));
+  enviar('#form-pedido');
+  await esperar();
+  expect(el('#pedido-feedback').textContent).toContain('<b>BAD_USER_INPUT</b>');
+  expect(el('#pedido-feedback b')).toBeNull();
+  respuestas.set('CrearPedido', () => { throw new Error('red'); });
+  enviar('#form-pedido');
+  await esperar();
+  expect(operaciones('CrearPedido')).toHaveLength(2);
+  expect(el('.qty-control span').textContent).toBe('2');
+  expect(localStorage.getItem('origen.carrito')).toBe(guardado);
+  expect(campo('#pedido-mesa').value).toBe('4');
+});
+
+it('CA-6: Sigue el pedido por su número', async () => {
+  await abrir();
+  respuestas.set('Seguimiento', () => ({ data: { pedido: {
+    id: '41', estado: 'LISTO', mesa: null, total: 8200,
+    items: [{ producto: { nombre: 'Café' }, cantidad: 2, subtotal: 8200 }],
+  } } }));
+  campo('#seguimiento-id').value = '41';
+  enviar('#form-seguimiento');
+  await esperar();
+  expect(operaciones('Seguimiento')[0].variables).toEqual({ id: '41' });
+  expect(el('#detalle-pedido').textContent).toMatch(/LISTO.*2.*Café.*8\.?200.*8\.?200/);
+  respuestas.set('Seguimiento', () => ({ data: { pedido: null } }));
+  enviar('#form-seguimiento');
+  await esperar();
+  expect(el('#detalle-pedido').textContent).toMatch(/no encontramos/i);
+  expect(el('#detalle-pedido').textContent).not.toContain('Café');
+});
