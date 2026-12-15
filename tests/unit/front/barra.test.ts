@@ -72,3 +72,50 @@ it('CA-2: Distingue consulta de operación', async () => {
     window.dispatchEvent(new Event('pagehide'));
   }
 });
+
+it('CA-3: Obtiene ambas listas con dos alias', async () => {
+  await abrir();
+  expect(llamadas.map(p => p.operationName)).toEqual(['SesionBarra', 'ColaBarra']);
+  const { query, operationName } = llamadas[1];
+  expect(query).toMatch(/pendientes:\s*pedidos\(estado: PENDIENTE/);
+  expect(query).toMatch(/enPreparacion:\s*pedidos\(estado: EN_PREPARACION/);
+  const costo = calcularCosto({ schema, document: parse(query), operationName });
+  expect(costo).toBe(8600);
+  expect(costo).toBeLessThanOrEqual(LIMITE_COSTO);
+  expect(el('#cola').textContent).toMatch(/Mesa 4/);
+  expect(el('#cola').textContent).toContain('Retiro en barra');
+  expect(el('#cola').textContent).toContain('2 × <i>Café</i>');
+  expect(el('#cola i')).toBeNull();
+  expect(el('#cola time').textContent).toMatch(/\d+:\d+/);
+});
+
+const orden = () => Array.from(document.querySelectorAll('#cola article'), n => n.getAttribute('data-id'));
+
+it('CA-4: Ordena por fecha e ID en toda la cola', async () => {
+  await abrir();
+  expect(orden()).toEqual(['8', '2', '10']);
+  respuestas.set('ColaBarra', () => ({ data: { pendientes: [], enPreparacion: [
+    ...lista.data.enPreparacion, ficha('10', 'EN_PREPARACION'), ficha('10', 'EN_PREPARACION'), ficha('9', 'LISTO'),
+  ] } }));
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(orden()).toEqual(['8', '2', '10']);
+});
+
+it('CA-5: Refresca sin superponer lecturas', async () => {
+  respuestas.set('ColaBarra', () => ({ data: { pendientes: [], enPreparacion: [] } }));
+  await abrir();
+  expect(el('#cola').textContent).toMatch(/sin pedidos/i);
+  let resolver!: (v: unknown) => void;
+  respuestas.set('ColaBarra', () => new Promise(resolve => { resolver = resolve; }));
+  await vi.advanceTimersByTimeAsync(9000);
+  expect(operaciones('ColaBarra')).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(operaciones('ColaBarra')).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(operaciones('ColaBarra')).toHaveLength(2);
+  window.dispatchEvent(new Event('pagehide'));
+  resolver(lista);
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(orden()).toEqual([]);
+  expect(operaciones('ColaBarra')).toHaveLength(2);
+});
