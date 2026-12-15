@@ -119,3 +119,81 @@ it('CA-5: Refresca sin superponer lecturas', async () => {
   expect(orden()).toEqual([]);
   expect(operaciones('ColaBarra')).toHaveLength(2);
 });
+
+const avanzar = () => el('[data-id="10"] button').click();
+const avance = (estado: string) => ({ data: { cambiarEstadoPedido: { id: '10', estado } } });
+
+it('CA-6: Avanza hasta LISTO y retira la tarjeta', async () => {
+  await abrir('ADMIN');
+  expect(document.querySelectorAll('[data-id="10"] button')).toHaveLength(1);
+  respuestas.set('AvanzarPedido', () => avance('EN_PREPARACION'));
+  avanzar();
+  await esperar();
+  expect(el('[data-id="10"]').textContent).toContain('EN_PREPARACION');
+  respuestas.set('AvanzarPedido', () => avance('LISTO'));
+  avanzar();
+  await esperar();
+  expect(orden()).toEqual(['8', '2']);
+  expect(operaciones('AvanzarPedido').map(p => p.variables)).toEqual([
+    { id: '10', estado: 'EN_PREPARACION' }, { id: '10', estado: 'LISTO' },
+  ]);
+});
+
+it('CA-7: Evita duplicados y respuestas obsoletas', async () => {
+  await abrir();
+  for (const estado of ['EN_PREPARACION', 'LISTO']) {
+    let resolver!: (v: unknown) => void;
+    respuestas.set('ColaBarra', () => new Promise(resolve => { resolver = resolve; }));
+    await vi.advanceTimersByTimeAsync(10000);
+    respuestas.set('AvanzarPedido', () => avance(estado));
+    avanzar();
+    avanzar();
+    await esperar();
+    resolver(lista);
+    await esperar();
+    if (estado === 'LISTO') expect(orden()).not.toContain('10');
+    else expect(el('[data-id="10"]').textContent).toContain(estado);
+  }
+  expect(operaciones('AvanzarPedido')).toHaveLength(2);
+});
+
+it('CA-8: Recupera la cola tras un conflicto o error', async () => {
+  await abrir();
+  respuestas.set('ColaBarra', () => ({ ...rechazo('ERROR'), data: { pendientes: [], enPreparacion: [] } }));
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(orden()).toHaveLength(3);
+  expect(el('#aviso').textContent).toContain('ERROR');
+  respuestas.set('ColaBarra', () => { throw new Error('red'); });
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(orden()).toHaveLength(3);
+  respuestas.set('ColaBarra', () => lista);
+  for (const code of ['BAD_USER_INPUT', 'NOT_FOUND']) {
+    respuestas.set('AvanzarPedido', () => rechazo(code));
+    avanzar();
+    await esperar();
+    expect(el('#aviso').textContent).toContain('<b>' + code + '</b>');
+    expect(el('#aviso b')).toBeNull();
+  }
+  expect(operaciones('AvanzarPedido')).toHaveLength(2);
+  expect(operaciones('ColaBarra')).toHaveLength(5);
+});
+
+it('CA-9: Interrumpe el trabajo si vence el permiso', async () => {
+  for (const code of ['UNAUTHENTICATED', 'FORBIDDEN']) {
+    respuestas.clear();
+    await abrir();
+    let resolver!: (v: unknown) => void;
+    respuestas.set('ColaBarra', () => new Promise(resolve => { resolver = resolve; }));
+    await vi.advanceTimersByTimeAsync(10000);
+    respuestas.set('AvanzarPedido', () => rechazo(code));
+    avanzar();
+    await esperar();
+    const antes = llamadas.length;
+    resolver(lista);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(llamadas).toHaveLength(antes);
+    expect(el('#trabajo').hidden).toBe(true);
+    expect(orden()).toEqual([]);
+    window.dispatchEvent(new Event('pagehide'));
+  }
+});
