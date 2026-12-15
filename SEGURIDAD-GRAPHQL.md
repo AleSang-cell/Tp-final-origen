@@ -374,7 +374,7 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
   La cadena de `/graphql` queda así: `verificarOrigenGraphQL` → `express.json()` → `rechazarLotes` → Apollo.
 
-- **Test que la cubre** — `tests/integracion/batching.test.ts`.
+- **Test que la cubre** — `tests/integracion/batching.test.ts`. El CA-1 también está en `tests/seguridad/falla-29-batching.test.ts`, que corre con `npm run test:seguridad`.
   - CA-1: 500 `login` en un arreglo.
   - CA-2: un arreglo de una operación.
   - CA-3: `[]`.
@@ -538,7 +538,7 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
   La cadena de `/graphql` queda así: `verificarOrigenGraphQL` → `express.json({ limit })` → `rechazarLotes` → Apollo → `manejarErroresCuerpo`.
 
-- **Test que la cubre** — `tests/integracion/tamano.test.ts`, por HTTP contra la app.
+- **Test que la cubre** — `tests/integracion/tamano.test.ts`, por HTTP contra la app. El CA-1 también está en `tests/seguridad/falla-32-tamano.test.ts`, que corre con `npm run test:seguridad`.
   - CA-1 y CA-2: 200 KB y 5 MB reciben 413 con el mensaje del límite.
   - CA-3: un gzip de menos de 1 KB que se expande a 200 KB recibe 413. Se manda crudo con `.serialize((cuerpo) => cuerpo)`, porque si Supertest lo serializa como JSON el descompresor falla y la respuesta es un 400 que no prueba nada.
   - CA-4 y CA-5: 90 KB se ejecuta, y el servidor sigue respondiendo después de un rechazo de 5 MB.
