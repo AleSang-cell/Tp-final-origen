@@ -11,6 +11,7 @@ Los controles ya funcionan en `src/`: helmet se configura en `app.ts`, la cookie
 | `pool.query` que rechaza, por HTTP | HTTP 200, `INTERNAL_SERVER_ERROR` y mensaje fijo |
 | `GET /<script>` codificado, fuera de `/api` | 404 de Express en HTML, con la ruta codificada |
 | Tests legacy de seguridad sin Docker | 28 de 29 en verde; falla solo el de `pg_roles` |
+| Test legacy del superusuario contra PostgreSQL 16 | en verde: `origen_app` tiene `rolsuper`, `rolcreatedb`, `rolcreaterole` y `rolbypassrls` en `false` |
 
 ## Goals / Non-Goals
 
@@ -25,7 +26,7 @@ Los controles ya funcionan en `src/`: helmet se configura en `app.ts`, la cookie
 - Repetir los casos de `errores.test.ts`, `format-error.test.ts`, `tamano.test.ts` y `sesion-cookie.test.ts`.
 - Cambiar la configuración de helmet, de la cookie o de los errores.
 - Borrar `tests/legacy/`: es de la limpieza de REST.
-- Correr toda la batería con `DB_EN_MEMORIA=0`: varios tests usan `restaurarBase()`, que solo funciona en memoria.
+- Correr toda la batería con `DB_EN_MEMORIA=0`: `tp4-panel` (CA-13) y `tp4-resenas` (CA-8) usan `restaurarBase()`, que solo funciona en memoria. Se comprobó que fallan y que dejan cambiada la contraseña de `valentina`.
 
 ## Decisions
 
@@ -53,16 +54,18 @@ Alternativa descartada: simular `pg_roles` en pg-mem. Probaría el simulacro, no
 docker compose exec -e DB_EN_MEMORIA=0 app npm exec -- vitest run tests/seguridad/tp4-infra.test.ts
 ```
 
-Hoy la imagen no copia `docker/` ni `docker-compose.yml` lo monta, y CA-15 no encontraría el archivo. Además, `db.ts` lee `docker/initdb/01-esquema.sql` con `NODE_ENV=test`. Por lo que dice el código, el `docker compose exec app npm test` del README tampoco puede funcionar hoy; no se pudo confirmar porque Docker no estaba corriendo al escribir esta spec. El montaje resuelve las dos cosas.
+Ahí hacen falta los scripts de `docker/initdb`: CA-15 lee uno, y `db.ts` lee `01-esquema.sql` para crear la base en memoria. Antes de #58 no estaban, y 17 de los 18 archivos de `test:seguridad` fallaban en el contenedor. CA-17 evita que se pierdan sin que nadie lo note.
 
-**Tests que nacen en verde.** Solo CA-17 nace en rojo. CA-1 a CA-15 fijan como regresión algo que ya funciona, igual que varios casos de `f3-csrf`. Para comprobar que detectan la falla, cada uno se ve fallar con un cambio temporal en `src/` (tabla en tasks.md), que no se commitea.
+Como CA-16 corre sobre la base local, este archivo no puede modificarla: no usa `restaurarBase()` ni crea, cambia o borra datos. `prepararBase()` solo agrega los usuarios y productos iniciales que falten.
+
+**Todos los tests nacen en verde.** Fijan como regresión algo que ya funciona, igual que varios casos de `f3-csrf`, así que no hay commit de implementación. En lugar del rojo inicial, cada uno se ve fallar con un cambio temporal en el código o en la configuración (tabla en tasks.md), que no se commitea. CA-16 se comprueba aparte, contra PostgreSQL.
 
 **SDL, resolvers, loaders y Zod.** No aplica: no hay operaciones ni argumentos nuevos.
 
 ## Risks / Trade-offs
 
-- **[Riesgo] Nadie corre CA-16, porque por defecto se omite.** → La tarea 3.2 exige correrlo contra Docker y guardar la salida en el PR. CA-14 y CA-15 cubren la configuración en cada corrida.
+- **[Riesgo] Nadie corre CA-16, porque por defecto se omite.** → La tarea 2.2 exige correrlo contra Docker y guardar la salida en el PR. CA-14 y CA-15 cubren la configuración en cada corrida.
 - **[Riesgo] Un volumen viejo de PostgreSQL no refleja el SQL actual**, porque `initdb` corre una sola vez. → CA-16 mira los permisos reales. Si falla con los archivos bien, se recrea el volumen con `docker compose down -v`, que borra los datos locales.
 - **[Trade-off] CA-2 compara valores exactos de la CSP.** Sumar un origen obliga a cambiar el test y la spec. → Es intencional: abrir la política tiene que ser una decisión revisada.
 - **[Trade-off] CA-5 prohíbe palabras, no significados.** → Es una red de seguridad; la lista exacta de operaciones la fija `tests/unit/esquema.test.ts`.
-- **[Riesgo] `docker-compose.yml` y `Dockerfile` son compartidos.** → Son dos líneas, se avisa al grupo y cada uno reconstruye con `docker compose up -d --build`.
+- **[Dependencia] #58 tiene que estar en `main` antes de implementar.** → Sin él, CA-17 falla y CA-16 no se puede correr. Está en la primera línea de tasks.md.

@@ -24,9 +24,9 @@ El test legacy del superusuario falla sin Docker: `relation "pg_roles" does not 
 
 - Test nuevo `tests/seguridad/tp4-infra.test.ts` con los controles de la columna «Falta». No repite lo ya cubierto.
 - El control del superusuario se parte en dos: la configuración se revisa siempre, y los permisos reales en `pg_roles` solo con `DB_EN_MEMORIA=0`.
-- `docker/initdb` pasa a estar disponible dentro del contenedor de la app (`Dockerfile` y `docker-compose.yml`). Hoy no está, y sin eso el control contra PostgreSQL no se puede correr: la base no publica su puerto, así que hay que correrlo desde el contenedor.
+- Un test fija que `docker/initdb` siga disponible en el contenedor de la app. Lo agregó `fix/docker-tests` (#58), y hace falta para correr este archivo ahí: la base no publica su puerto, así que el control contra PostgreSQL solo se puede correr desde el contenedor.
 
-**Comportamiento del TP4 que se conserva:** todo. Este cambio no modifica `src/`.
+**Comportamiento del TP4 que se conserva:** todo. Este cambio solo agrega tests: la protección ya existe.
 
 ## Capabilities
 
@@ -41,6 +41,6 @@ Ninguna.
 ## Impact
 
 - **Test nuevo:** `tests/seguridad/tp4-infra.test.ts`. Lo toma `npm run test:seguridad`.
-- **Archivos compartidos:** `Dockerfile` (un `COPY`) y `docker-compose.yml` (un montaje de solo lectura). Se avisa al grupo, porque hay que reconstruir la imagen.
-- **Sin cambios** en `src/`, en el esquema ni en las dependencias.
+- **Depende de** #58 (`fix/docker-tests`), que se mergea antes de implementar este cambio.
+- **Sin cambios** en `src/`, en la configuración de Docker, en el esquema ni en las dependencias.
 - **Limpieza de REST:** este cambio se mergea antes de borrar `tests/legacy/seguridad/`.
