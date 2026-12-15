@@ -1,20 +1,17 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import request from 'supertest';
 
-import app from '../../src/app';
 import config from '../../src/config';
-import { USUARIOS_INICIALES } from '../../src/inicializar';
+import { agenteGraphQL } from '../helpers/graphql';
 import { prepararBase, cerrarBase } from '../helpers/base';
 
 /**
  * F2 · Subida de imágenes del panel: POST /api/admin/imagenes, la única ruta REST.
  * Spec: openspec/changes/f2-imagenes (CA-1 a CA-9).
  *
- * El login se hace por REST (POST /api/auth/login) para no depender del PR de
- * sesión. Los archivos que se guardan en la carpeta de uploads se borran al
- * terminar cada test.
+ * El login se hace con la mutación login. Los archivos que se guardan en la
+ * carpeta de uploads se borran al terminar cada test.
  */
 
 beforeAll(prepararBase);
@@ -41,12 +38,10 @@ function png(bytes: number): string {
 
 /** Agente de Supertest, con sesión del rol pedido (o sin sesión) y su token anti-CSRF. */
 async function agenteCon(rol?: 'admin' | 'cliente') {
-  const agente = request.agent(app);
+  const { http: agente, iniciarSesion } = agenteGraphQL();
   if (rol) {
-    const username = rol === 'admin' ? 'valentina' : 'cliente';
-    const usuario = USUARIOS_INICIALES.find((u) => u.username === username);
-    if (!usuario) throw new Error(`Falta el usuario de prueba ${username}`);
-    await agente.post('/api/auth/login').send({ username, password: usuario.password }).expect(200);
+    const r = await iniciarSesion(rol);
+    expect(r.errors).toBeUndefined();
   }
   const { body } = await agente.get('/api/csrf-token');
   return { agente, token: String(body.token) };
