@@ -13,11 +13,11 @@ Orden: spec aprobada por Gian y mergeada → rama `feat/f3-check-security` desde
 
 ## 2. Implementación en verde
 
-- [ ] 2.1 `scripts/check-security.ts`: exportar `CONTROLES`, `evaluar(control, raiz)` y `ejecutar(raiz)`, ejecutar solo como programa y fallar si falta cualquier ruta. Verificar CA-1 a CA-4.
-- [ ] 2.2 Opciones `enCadaUno` y `excluir`, y los 12 controles de la tabla de CA-7 con los patrones de design.md. Verificar CA-7 y CA-8.
-- [ ] 2.3 CFG-03 con `evaluarPropio` y CFG-04 sobre GraphQL. Verificar CA-9 a CA-13.
-- [ ] 2.4 GQL-01, GQL-02 y GQL-03, en la categoría nueva «GraphQL». Verificar CA-14 a CA-17, y CA-5 y CA-6 con la lista completa.
-- [ ] 2.5 Commit `feat: check-security sin REST (verde)` sin cambios en `tests/`.
+- [x] 2.1 `scripts/check-security.ts`: exportar `CONTROLES`, `evaluar(control, raiz)` y `ejecutar(raiz)`, ejecutar solo como programa y fallar si falta cualquier ruta. Verificar CA-1 a CA-4.
+- [x] 2.2 Opciones `enCadaUno` y `excluir`, y los 12 controles de la tabla de CA-7 con los patrones de design.md. Verificar CA-7 y CA-8.
+- [x] 2.3 CFG-03 con `evaluarPropio` y CFG-04 sobre GraphQL. Verificar CA-9 a CA-13.
+- [x] 2.4 GQL-01, GQL-02 y GQL-03, en la categoría nueva «GraphQL». Verificar CA-14 a CA-17, y CA-5 y CA-6 con la lista completa.
+- [x] 2.5 Commit `feat: check-security sin REST (verde)` sin cambios en `tests/`.
 
 ## 3. Verificación y documentación
 
