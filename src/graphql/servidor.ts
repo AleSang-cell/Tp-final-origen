@@ -13,6 +13,7 @@ import {
   LIMITE_CUERPO_GRAPHQL,
   manejarErroresCuerpo,
   pluginLimiteAlias,
+  pluginLimiteCosto,
   pluginSinSugerencias,
   rechazarLotes,
   reglaProfundidad,
@@ -67,7 +68,13 @@ export function crearServidorApollo(entorno: string = config.nodeEnv): ApolloSer
     validationRules: [reglaProfundidad],
     // Sin Sandbox ni landing page en ningún entorno: GET /graphql nunca da HTML.
     // Falla 26: más de LIMITE_ALIAS alias se rechaza antes de ejecutar.
-    plugins: [ApolloServerPluginLandingPageDisabled(), pluginSinSugerencias, pluginLimiteAlias],
+    // Falla 28: más de LIMITE_COSTO de costo, también. Va después del de alias.
+    plugins: [
+      ApolloServerPluginLandingPageDisabled(),
+      pluginSinSugerencias,
+      pluginLimiteAlias,
+      pluginLimiteCosto,
+    ],
   });
 }
 

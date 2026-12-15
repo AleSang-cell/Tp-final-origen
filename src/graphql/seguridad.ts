@@ -2,15 +2,21 @@ import type { ApolloServerOptions, ApolloServerPlugin } from '@apollo/server';
 import { ApolloServerErrorCode, unwrapResolverError } from '@apollo/server/errors';
 import type { NextFunction, Request, Response } from 'express';
 import {
+  getNullableType,
+  getVariableValues,
   GraphQLError,
+  isListType,
   Kind,
+  type DocumentNode,
   type FragmentDefinitionNode,
   type GraphQLFormattedError,
+  type GraphQLSchema,
   type OperationDefinitionNode,
   type SelectionSetNode,
   type ValidationRule,
 } from 'graphql';
 import depthLimit from 'graphql-depth-limit';
+import { getComplexity, type ComplexityEstimator } from 'graphql-query-complexity';
 
 import { origenPermitido } from '../middleware/csrf';
 import type { Contexto } from './contexto';
@@ -18,7 +24,7 @@ import { CODIGOS } from './errores';
 
 /**
  * Límites de seguridad de la API GraphQL.
- * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores, f3-csrf, f3-falla-26, f3-falla-27, f3-falla-31 y f3-falla-32
+ * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores, f3-csrf, f3-falla-26, f3-falla-27, f3-falla-28, f3-falla-31 y f3-falla-32
  */
 
 // --- formatError -------------------------------------------------------------
@@ -35,6 +41,7 @@ export const MENSAJES_ERROR = {
   CUERPO_DEMASIADO_GRANDE: 'La petición supera el tamaño máximo de 100 KB.',
   JSON_INVALIDO: 'El cuerpo de la petición no es un JSON válido.',
   DEMASIADOS_ALIAS: 'La operación tiene demasiados alias.',
+  DEMASIADO_COSTOSA: 'La operación es demasiado costosa.',
 } as const;
 
 /** Los cinco códigos del contrato (errores.ts): su mensaje llega sin cambios. */
@@ -203,6 +210,94 @@ export const LIMITE_PROFUNDIDAD = 6;
  * de la operación) por el fijo de validación.
  */
 export const reglaProfundidad: ValidationRule = depthLimit(LIMITE_PROFUNDIDAD);
+
+// --- Falla 28: costo ----------------------------------------------------------
+
+/** Costo máximo por operación (spec f3-falla-28). La barra cuesta 8 600. */
+export const LIMITE_COSTO = 15_000;
+
+/** Máximo de elementos por página: el `limite` que validan productos y pedidos. */
+const TAMANIO_MAXIMO_LISTA = 50;
+
+/** Listas sin `limite` con un máximo propio, por tipo y campo. */
+const TAMANIO_POR_CAMPO: Readonly<Record<string, number>> = { 'Pedido.items': 20 };
+
+/** Un `limite` inválido no se usa: cuenta 50 y lo rechaza el resolver. */
+function tamanioDeLista(campo: string, limite: unknown): number {
+  if (typeof limite === 'number' && Number.isInteger(limite) && limite >= 1 && limite <= TAMANIO_MAXIMO_LISTA) {
+    return limite;
+  }
+  return TAMANIO_POR_CAMPO[campo] ?? TAMANIO_MAXIMO_LISTA;
+}
+
+/**
+ * Modelo de costo: un escalar cuesta 1; un objeto, 1 más su selección; una
+ * lista, su tamaño posible por (1 más su selección); la introspección, 0.
+ */
+export const estimadorCosto: ComplexityEstimator = ({ type, field, args, childComplexity }) => {
+  if (field.name.startsWith('__')) return 0;
+  const costoDeUno = 1 + childComplexity;
+  if (!isListType(getNullableType(field.type))) return costoDeUno;
+  return tamanioDeLista(`${type.name}.${field.name}`, args.limite) * costoDeUno;
+};
+
+/** Operación a medir. operationName hace falta si el documento trae más de una. */
+export interface OperacionAMedir {
+  schema: GraphQLSchema;
+  document: DocumentNode;
+  operationName?: string;
+  variables?: Record<string, unknown>;
+}
+
+/**
+ * Costo de una operación, con sus fragmentos y variables. Lanza un error si no
+ * se puede calcular: variables o argumentos inválidos, o más de 10 000 nodos
+ * (tope de la librería).
+ */
+export function calcularCosto({ schema, document, operationName, variables }: OperacionAMedir): number {
+  return getComplexity({ schema, query: document, operationName, variables, estimators: [estimadorCosto] });
+}
+
+/**
+ * Indica si la operación supera LIMITE_COSTO. Si la librería no puede medirla
+ * (GraphQLError) cuenta como superado: dejarla pasar permitiría esquivar el tope
+ * sumando un argumento inválido a una consulta cara. Cualquier otro error es una
+ * falla nuestra y sigue su curso: termina en INTERNAL_SERVER_ERROR y en el log.
+ */
+function superaLimiteCosto(operacion: OperacionAMedir): boolean {
+  try {
+    return calcularCosto(operacion) > LIMITE_COSTO;
+  } catch (error) {
+    if (error instanceof GraphQLError) return true;
+    throw error;
+  }
+}
+
+/**
+ * Falla 28: rechaza la operación de costo mayor a LIMITE_COSTO antes de ejecutar
+ * cualquier campo. Va en didResolveOperation por los mismos motivos que
+ * pluginLimiteAlias. Es 400 y no 429: repetirla más tarde nunca va a funcionar.
+ */
+export const pluginLimiteCosto: ApolloServerPlugin<Contexto> = {
+  async requestDidStart() {
+    return {
+      async didResolveOperation({ schema, document, operation, request }) {
+        // Apollo ya eligió la operación en este punto; el tipo admite undefined.
+        if (!operation) return;
+        const variables = request.variables ?? {};
+        // Con variables inválidas no se ejecuta ningún campo: Apollo responde
+        // BAD_USER_INPUT en el paso siguiente.
+        if (getVariableValues(schema, operation.variableDefinitions ?? [], variables).errors) return;
+
+        if (superaLimiteCosto({ schema, document, operationName: operation.name?.value, variables })) {
+          throw new GraphQLError(MENSAJES_ERROR.DEMASIADO_COSTOSA, {
+            extensions: { code: CODIGOS.DEMASIADOS_INTENTOS, http: { status: 400 } },
+          });
+        }
+      },
+    };
+  },
+};
 
 // --- Falla 29: batching ------------------------------------------------------
 
