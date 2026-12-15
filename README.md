@@ -7,8 +7,8 @@ Trabajo final de **Programación IV (UTN FRBB)**. Valentina abrió una cafeterí
 | Sección | Responsable | Estado |
 | --- | --- | --- |
 | Herramienta SDD | Naza | OpenSpec 2.3.0 con Claude Code. El contexto está en [openspec/config.yaml](openspec/config.yaml) y las reglas del agente en [AGENTS.md](AGENTS.md). |
-| Levantar el proyecto | Alejo | El arranque REST está documentado abajo. Pendiente el arranque con GraphQL. |
-| Pruebas | Alejo | Abajo están los comandos funcionales, de seguridad y del checklist del TP4. Su validación en la base del final está pendiente. Pendientes los comandos de pruebas unitarias y de integración con Vitest, seguridad GraphQL y E2E con Playwright. |
+| Levantar el proyecto | Alejo | Documentado abajo, con Docker. La API es GraphQL, en `POST /graphql`. |
+| Pruebas | Alejo | Abajo están los comandos de las pruebas unitarias, de resolvers, de integración y de seguridad (Vitest), las E2E (Playwright) y el checklist. |
 | Esquema SDL final | Gian | `src/graphql/schema.graphql` (contrato congelado). Los tipos de TypeScript se generan con `npm run codegen` en `src/graphql/generado.ts`, que no se versiona. |
 | Ejemplos de operaciones de pedidos | Kloster | `crearPedido`, `pedido`, `pedidos` y `cambiarEstadoPedido` en [docs/operaciones/pedidos.md](docs/operaciones/pedidos.md). |
 | Ejemplos de operaciones de catálogo, sesión y administración | Gian | Catálogo, sesión, reseñas, administración y subida de imágenes en [docs/operaciones/catalogo-sesion-admin.md](docs/operaciones/catalogo-sesion-admin.md), con variables, respuestas y errores. Las operaciones del panel se suman con `f2-panel`. |
@@ -18,7 +18,7 @@ Trabajo final de **Programación IV (UTN FRBB)**. Valentina abrió una cafeterí
 - [Uso de IA](USO-DE-IA.md) y [sesiones con agentes](docs/sesiones/README.md)
 - [Comparación REST vs. GraphQL](REST-VS-GRAPHQL.md)
 
-La documentación que sigue corresponde al TP4 de Redes y Seguridad. El práctico original partía de una aplicación deliberadamente vulnerable para observar y corregir fallas relacionadas con OWASP Top 10. Las referencias al estado inicial describen ese punto de partida didáctico.
+La API REST del TP4 se eliminó: las secciones 1 a 4 describen el proyecto actual. Las secciones 5 a 7 corresponden al TP4 de Redes y Seguridad. El práctico original partía de una aplicación deliberadamente vulnerable para observar y corregir fallas relacionadas con OWASP Top 10. Las referencias al estado inicial describen ese punto de partida didáctico.
 
 ---
 
@@ -36,7 +36,7 @@ docker compose up -d --build
 |---|---|
 | Sitio web | http://localhost:8080 |
 | Panel de administración | http://localhost:8080/admin.html |
-| API | http://localhost:8080/api |
+| API GraphQL | `POST` http://localhost:8080/graphql |
 | Healthcheck | http://localhost:8080/api/salud |
 
 > **Si el puerto 8080 está ocupado** (es muy común en máquinas con varios
@@ -64,28 +64,26 @@ docker compose restart app
 
 ### Correr los tests
 
-Hay **dos baterías**, y conviene entender la diferencia:
-
-| Comando | Qué mide | Al empezar | Al terminar |
-|---|---|---|---|
-| `npm test` | **Funcional**: el negocio (catálogo, pedidos, login, reportes) | ✔ en verde | ✔ en verde |
-| `npm run test:seguridad` | **Seguridad**: comprueba que las fallas estén corregidas | ✘ en rojo | ✔ en verde |
-| `npm run test:todo` | Las dos juntas | — | — |
+| Comando | Qué prueba |
+|---|---|
+| `npm test` | Unidades, resolvers e integración HTTP (`tests/unit`, `tests/resolvers`, `tests/integracion`) |
+| `npm run test:seguridad` | Las fallas del TP4 y las de GraphQL (`tests/seguridad`) |
+| `npm run test:todo` | Las dos baterías juntas |
+| `npm run test:e2e` | Los recorridos del cliente y de la barra en el navegador, con Playwright |
 
 ```bash
-docker compose exec app npm test              # tests funcionales
+docker compose exec app npm test               # unidades, resolvers e integración
 docker compose exec app npm run test:seguridad # batería de seguridad
-docker compose exec app npm run test:todo      # todo junto
+npm run test:e2e                               # en el host, después de npm ci y npx playwright install chromium
 ```
 
-> **La batería funcional** describe el comportamiento del negocio. Debe quedar
-> **en verde antes de las correcciones y en verde después** (los helpers ya
-> buscan el token anti-CSRF si existe, así que el token no los rompe).
->
-> **La batería de seguridad** (`tests/legacy/seguridad/`) es la que comprueba que
-> las vulnerabilidades estén **solucionadas**: al principio falla casi entera,
-> porque el proyecto es vulnerable a propósito. Cada test que falla dice **qué
-> corregir y en qué archivo**. Es la **rúbrica automática** del práctico.
+Las pruebas usan una base **en memoria**: no tocan los datos de PostgreSQL. La
+única que necesita la base real comprueba que la aplicación no use un
+superusuario. Sin ella se omite, y se corre así:
+
+```bash
+docker compose exec -e DB_EN_MEMORIA=0 app npm exec -- vitest run tests/seguridad/tp4-infra.test.ts
+```
 
 ### Correr la checklist de seguridad
 
@@ -93,9 +91,8 @@ docker compose exec app npm run test:todo      # todo junto
 docker compose exec app npm run check:security
 ```
 
-Devuelve **1** mientras queden controles críticos sin cubrir. Es el **análisis
+Devuelve **1** si queda algún control crítico sin cubrir. Es el **análisis
 estático** que complementa a la batería: mira el código, no ejecuta ataques.
-El objetivo es que termine en `✔` sin que se rompan los tests.
 
 ---
 
@@ -118,28 +115,28 @@ Las contraseñas se guardan hasheadas con bcrypt. No hay cuenta `admin` de fábr
 cafeteria-origen/
 ├── docker-compose.yml          # app + base de datos, red propia (10.89.0.0/24)
 ├── Dockerfile
-├── tsconfig.json               # configuración de TypeScript
 ├── docker/initdb/              # esquema SQL + usuario de mínimos privilegios
+├── openspec/                   # specs y cambios (OpenSpec)
 ├── src/
 │   ├── server.ts               # arranque
-│   ├── app.ts                  # Express, middlewares, rutas
-│   ├── config.ts               # configuración  ← secretos hardcodeados (falla)
-│   ├── db.ts                   # pool de PostgreSQL
+│   ├── app.ts                  # Express: cabeceras, GraphQL, sitio y rutas REST que quedan
+│   ├── config.ts               # configuración
+│   ├── db.ts                   # pool de PostgreSQL (en memoria para los tests)
 │   ├── catalogo.ts             # catálogo y cálculo de precios
 │   ├── inicializar.ts          # carga inicial de datos
 │   ├── tipos.ts                # tipos compartidos (filas de la base, sesión)
-│   ├── middleware/             # sesión, auth, errores
-│   ├── services/               # lógica de negocio  ← inyecciones SQL
-│   ├── routes/                 # endpoints REST
+│   ├── graphql/                # esquema SDL, resolvers, loaders, validaciones y límites
+│   ├── middleware/             # sesión, rol, token anti-CSRF, errores
+│   ├── routes/                 # imagenes.routes.ts: subida de imágenes
+│   ├── services/               # lógica de negocio y consultas SQL
 │   └── public/                 # el sitio web (HTML + CSS + JS)
-├── tests/                      # tests funcionales (npm test)
-│   ├── productos.test.ts
-│   ├── pedidos.test.ts
-│   ├── auth.test.ts
-│   ├── reportes.test.ts
-│   ├── seguridad.test.ts            # batería de seguridad (npm run test:seguridad)
-│   ├── seguridad-login.test.ts      # (aislada: usa el rate limiter)
-│   └── seguridad-fuerza-bruta.test.ts
+├── tests/
+│   ├── unit/                   # funciones, validaciones y front
+│   ├── resolvers/              # operaciones GraphQL, sin HTTP
+│   ├── integracion/            # peticiones HTTP
+│   ├── seguridad/              # fallas del TP4 (tp4-*) y de GraphQL (falla-*)
+│   ├── e2e/                    # Playwright
+│   └── helpers/
 └── scripts/check-security.ts   # checklist de seguridad (npm run check:security)
 ```
 
@@ -147,24 +144,25 @@ cafeteria-origen/
 
 ## 4. API
 
+La API es GraphQL, en `POST /graphql`. El contrato está en
+[`src/graphql/schema.graphql`](src/graphql/schema.graphql), y hay ejemplos con
+variables, respuestas y errores en
+[pedidos](docs/operaciones/pedidos.md) y
+[catálogo, sesión y administración](docs/operaciones/catalogo-sesion-admin.md).
+
+```bash
+curl http://localhost:8080/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ productos(filtro: { tipo: PASTELERIA }) { nombre precio } }"}'
+```
+
+De REST quedan solo tres rutas. El resto de `/api` responde 404.
+
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/productos?tipo=&variedad=&q=` | Catálogo con filtros |
-| GET | `/api/productos/variedades` | Orígenes disponibles |
-| GET | `/api/productos/:id` | Un producto |
-| POST | `/api/pedidos` | Crear pedido (devuelve el total) |
-| GET | `/api/pedidos?mesa=` | Pedidos de todas las mesas |
-| GET | `/api/pedidos/:id` | Pedido con sus items |
-| PATCH | `/api/pedidos/:id/estado` | Cambiar estado |
-| GET | `/api/reportes/facturacion` | Total facturado |
-| GET | `/api/reportes/cantidad-vendida` | Unidades por tipo |
-| GET | `/api/reportes/mas-vendido` | Producto más vendido |
-| GET | `/api/reportes/ticket-promedio` | Ticket promedio |
-| GET | `/api/reportes/ventas-por-variedad?variedad=` | Ventas por origen |
-| GET | `/api/comentarios` · POST `/api/comentarios` | Reseñas |
-| POST | `/api/auth/login` · `/api/auth/logout` · GET `/api/auth/yo` | Sesión |
-| — | `/api/admin/*` | Panel (usuarios, productos, conexión, subida de archivos) |
-| GET | `/api/_diagnostico` | Diagnóstico del servidor |
+| GET | `/api/salud` | Healthcheck del contenedor |
+| GET | `/api/csrf-token` | Token anti-CSRF para subir imágenes |
+| POST | `/api/admin/imagenes` | Subida de imágenes del panel. Exige rol `admin` y el token en la cabecera `X-CSRF-Token` |
 
 ### Reglas de negocio
 
@@ -183,6 +181,10 @@ El catálogo son **20 productos**: 9 espressos + 9 filtrados + 2 de pastelería.
 Están alineadas con las planillas de seguridad del apunte y con OWASP Top 10.
 La tabla es un resumen; el **inventario detallado con archivo y línea** está en
 [`VULNERABILIDADES.md`](VULNERABILIDADES.md).
+
+> La tabla y los dos documentos describen el **TP4 original**: varios archivos
+> que nombran (`routes/`, `tests/`) ya no existen. Las fallas están corregidas y
+> sus pruebas actuales están en `tests/seguridad/`.
 
 | # | Falla | Dónde | Control del checklist |
 |---|---|---|---|
@@ -220,9 +222,10 @@ corregirlas están en:
 - **[`GUIA-PRACTICA.md`](GUIA-PRACTICA.md)** — para los alumnos.
 
 
-Cada falla de la tabla tiene además **un test que la detecta** en
-`npm run test:seguridad`. El mapeo falla → test está en
-[`VULNERABILIDADES.md`](VULNERABILIDADES.md) (columna *Test que la detecta*).
+El mapeo de cada falla a su test original está en
+[`VULNERABILIDADES.md`](VULNERABILIDADES.md) (columna *Test que la detecta*). El
+reemplazo de cada uno de esos tests está en el design de la spec
+`f3-limpieza-rest`, en [`openspec/changes/archive/`](openspec/changes/archive).
 
 ---
 
