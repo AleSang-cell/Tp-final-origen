@@ -50,6 +50,12 @@ function tarjeta(p) {
   const lista = nodo('ul', '');
   for (const item of p.items) lista.append(nodo('li', item.cantidad + ' × ' + item.producto.nombre));
   tarjeta.append(lista);
+  if (trabajo.dataset.operar === 'true') {
+    const boton = nodo('button', p.estado === 'PENDIENTE' ? 'Preparar' : 'Marcar listo', 'btn btn-primary');
+    boton.disabled = enCurso.has(p.id) || porConfirmar.has(p.id);
+    boton.addEventListener('click', () => avanzar(p, boton));
+    tarjeta.append(boton);
+  }
   return tarjeta;
 }
 
@@ -60,21 +66,73 @@ function pintar() {
   if (!ordenados.length) cola.append(nodo('p', 'Sin pedidos por preparar.', 'empty'));
 }
 
+const AVANZAR = {
+  operationName: 'AvanzarPedido',
+  query: `mutation AvanzarPedido($id: ID!, $estado: EstadoPedido!) {
+    cambiarEstadoPedido(id: $id, estado: $estado) { id estado }
+  }`,
+};
+const enCurso = new Set();
+const porConfirmar = new Set();
+let version = 0;
+let releer = false;
+
+function informar(error) {
+  const denegado = error.errores?.some(e => ['UNAUTHENTICATED', 'FORBIDDEN'].includes(e.extensions?.code));
+  if (denegado || [401, 403].includes(error.status)) mostrar(null);
+  aviso.textContent = error.message;
+}
+
+async function avanzar(p, boton) {
+  if (trabajo.hidden || trabajo.dataset.operar !== 'true' || boton.disabled || pedidos.get(p.id) !== p) return;
+  const actual = sesion;
+  const estado = p.estado === 'PENDIENTE' ? 'EN_PREPARACION' : 'LISTO';
+  enCurso.add(p.id);
+  boton.disabled = true;
+  aviso.textContent = '';
+  try {
+    const { cambiarEstadoPedido: confirmado } = await consultar(AVANZAR, { id: p.id, estado });
+    if (actual !== sesion) return;
+    if (confirmado.estado === 'LISTO') pedidos.delete(p.id);
+    else pedidos.set(p.id, { ...p, estado: confirmado.estado });
+  } catch (error) {
+    if (sesion !== actual) return;
+    informar(error);
+    if (sesion !== actual) return;
+    porConfirmar.add(p.id);
+    releer = true;
+  } finally {
+    if (sesion === actual) {
+      version++;
+      enCurso.delete(p.id);
+      pintar();
+      if (releer) actualizar();
+    }
+  }
+}
+
 async function actualizar() {
-  if (leyendo || trabajo.hidden) return;
+  if (leyendo || trabajo.hidden || enCurso.size) return;
+  const lectura = version;
+  if (!releer && !porConfirmar.size) aviso.textContent = '';
+  releer = false;
   const actual = sesion;
   leyendo = true;
   try {
     const { pendientes, enPreparacion } = await consultar(COLA);
-    if (sesion !== actual) return;
+    if (sesion !== actual || version !== lectura || enCurso.size) return;
+    porConfirmar.clear();
     pedidos = new Map([...pendientes, ...enPreparacion]
       .filter(p => ['PENDIENTE', 'EN_PREPARACION'].includes(p.estado))
       .map(p => [p.id, p]));
     pintar();
   } catch (error) {
-    if (sesion === actual) aviso.textContent = error.message;
+    if (sesion === actual) informar(error);
   } finally {
-    if (sesion === actual) leyendo = false;
+    if (sesion === actual) {
+      leyendo = false;
+      if (releer) actualizar();
+    }
   }
 }
 
@@ -83,6 +141,9 @@ function limpiar() {
   clearInterval(reloj);
   leyendo = false;
   pedidos.clear();
+  releer = false;
+  enCurso.clear();
+  porConfirmar.clear();
   trabajo.hidden = true;
   ingreso.hidden = true;
   $('#salir').hidden = true;

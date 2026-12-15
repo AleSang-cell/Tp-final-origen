@@ -30,9 +30,9 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 4. Avances y concurrencia
 
-- [ ] 4.1 Escribir los tests de CA-6 a CA-9 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 4.2 Integrar la mutación y proteger la cola de respuestas antiguas y errores. Verificar CA-6 a CA-9 con los mismos tests y guardar el commit verde.
+- [x] 4.1 Escribir los tests de CA-6 a CA-9 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
+- [x] 4.2 Integrar la mutación y proteger la cola de respuestas antiguas y errores. Verificar CA-6 a CA-9 con los mismos tests y guardar el commit verde.
 
 ## 5. Integración
 
-- [ ] 5.1 Correr Vitest con reloj simulado y verificar la consulta real con pedidos intercalados y retiro sin mesa. Registrar resultados de CA-1 a CA-9 y enlaces a los commits en el PR para Alejo. Si se refactoriza, volver a ejecutar los tests.
+- [x] 5.1 Correr Vitest con reloj simulado y verificar la consulta real con pedidos intercalados y retiro sin mesa. Registrar resultados de CA-1 a CA-9 y enlaces a los commits en el PR para Alejo. Si se refactoriza, volver a ejecutar los tests.
