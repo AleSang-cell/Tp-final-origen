@@ -24,8 +24,8 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 3. Recorridos con la API real
 
-- [ ] 3.1 Escribir los tests de CA-4 a CA-5 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
-- [ ] 3.2 Conectar la preparación de Playwright y las pantallas a la API real. Revisar cada estado con el ID del pedido. Verificar CA-4 a CA-5 con los mismos tests y guardar el commit verde.
+- [x] 3.1 Escribir los tests de CA-4 a CA-5 indicados en la tabla. Comprobar el fallo esperado, registrar el motivo y guardar el commit rojo.
+- [x] 3.2 Conectar la preparación de Playwright y las pantallas a la API real. Revisar cada estado con el ID del pedido. Verificar CA-4 a CA-5 con los mismos tests y guardar el commit verde.
 
 ## 4. Regresiones del frontend del TP4
 
@@ -34,4 +34,4 @@ Si un test es incorrecto, corregir primero la spec en un commit propio. Cada blo
 
 ## 5. Integración
 
-- [ ] 5.1 Ejecutar `npm run typecheck`, la prueba de aislamiento con Vitest, `npm run test:seguridad` y `npm run test:e2e` por archivo y en conjunto. Confirmar que el segundo recorrido funciona solo. Registrar resultados de CA-1 a CA-8 y enlaces a los commits en el PR para Alejo. Si se refactoriza, volver a ejecutar los tests.
+- [x] 5.1 Ejecutar `npm run typecheck`, la prueba de aislamiento con Vitest, `npm run test:seguridad` y `npm run test:e2e` por archivo y en conjunto. Confirmar que el segundo recorrido funciona solo. Registrar resultados de CA-1 a CA-8 y enlaces a los commits en el PR para Alejo. Si se refactoriza, volver a ejecutar los tests.
