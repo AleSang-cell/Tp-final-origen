@@ -27,6 +27,12 @@ COPY tests ./tests
 # (configuración de Docker, mínimos privilegios en la base de datos).
 COPY docker-compose.yml Dockerfile ./
 
+# Archivos que leen los tests y el typecheck dentro del contenedor: el esquema
+# SQL (base en memoria), la configuración de codegen y el informe de mediciones.
+COPY docker/initdb ./docker/initdb
+COPY docs/mediciones ./docs/mediciones
+COPY codegen.ts REST-VS-GRAPHQL.md ./
+
 # Carpeta de archivos subidos
 RUN mkdir -p /app/uploads && chown -R node:node /app/uploads
 

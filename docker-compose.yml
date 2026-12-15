@@ -72,6 +72,11 @@ services:
       - ./Dockerfile:/app/Dockerfile:ro
       - ./tsconfig.json:/app/tsconfig.json:ro
       - ./vitest.config.ts:/app/vitest.config.ts:ro
+      # Los leen los tests (esquema SQL, mediciones) y el typecheck (codegen).
+      - ./docker/initdb:/app/docker/initdb:ro
+      - ./docs/mediciones:/app/docs/mediciones:ro
+      - ./codegen.ts:/app/codegen.ts:ro
+      - ./REST-VS-GRAPHQL.md:/app/REST-VS-GRAPHQL.md:ro
       - uploads_origen:/app/uploads
     networks:
       - red_origen
