@@ -247,11 +247,84 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
 **Responsable** — Alejo.
 
-- Qué es — Pendiente.
-- Cómo se observó y evidencia — Pendiente.
-- Cómo se corrigió — Pendiente.
-- Test que la cubre — Pendiente.
-- Qué cambiaríamos en un proyecto real — Pendiente.
+- **Qué es** — Consultas costosas. Una operación de pocos niveles y sin alias igual puede pedir muchísimas filas si mete una lista adentro de otra. `pedidos { mesa { pedidos { items { producto { nombre } } } } }` respeta el tope de profundidad (falla 27) y el de alias (falla 26), pero recorre hasta 50 pedidos, hasta 50 pedidos de la mesa de cada uno y hasta 20 ítems de cada pedido. En el REST del TP4 cada ruta tenía una forma fija. En GraphQL la forma la arma el cliente, así que hay que limitar cuánto trabajo puede pedir.
+
+- **Cómo se observó y evidencia** — Con la app en `NODE_ENV=test npm start`: antes del fix, con el commit `6db0e3b` en el puerto 3002; después, con el commit `feat: falla 28, costo (verde)` en el puerto 3001. En los dos servidores se inició sesión como barista y se crearon 50 pedidos de 2 ítems en la mesa 1:
+
+  ```
+  $ curl -s -c barista.txt -X POST http://localhost:3002/graphql -H 'Content-Type: application/json' \
+      -d '{"query":"mutation Login { login(usuario: \"barista\", contrasena: \"Barista#Origen2026\") { id rol } }"}'
+  {"data":{"login":{"id":"2","rol":"BARISTA"}}}
+
+  $ for i in $(seq 1 50); do curl -s -o /dev/null -b barista.txt -X POST http://localhost:3002/graphql -H 'Content-Type: application/json' \
+      -d '{"query":"mutation Nuevo { crearPedido(input: { mesaId: 1, items: [{ productoId: \"1\", cantidad: 1 }, { productoId: \"2\", cantidad: 1 }] }) { id } }"}'; done
+  ```
+
+  Antes del fix, la consulta se ejecuta entera. Con 50 pedidos en la base devuelve 5000 nombres de producto: los mismos 100 ítems, repetidos una vez por cada pedido de la mesa.
+
+  ```
+  $ curl -s -i -b barista.txt -X POST http://localhost:3002/graphql -H 'Content-Type: application/json' \
+      -d '{"query":"query Caro { pedidos { mesa { pedidos { items { producto { nombre } } } } } }"}'
+  HTTP/1.1 200 OK
+  {"data":{"pedidos":[{"mesa":{"pedidos":[{"items":[{"producto":{"nombre":"Espresso Pocillo Brasil"}}, …   ← 281 KB, sin errors
+  ```
+
+  Después del fix, la misma consulta se rechaza antes de ejecutar cualquier campo:
+
+  ```
+  $ curl -s -i -b barista.txt -X POST http://localhost:3001/graphql … -d '{"query":"query Caro { … }"}'
+  HTTP/1.1 400 Bad Request
+  {"errors":[{"message":"La operación es demasiado costosa.","extensions":{"code":"TOO_MANY_REQUESTS"}}]}
+  ```
+
+  | Operación | Costo | Antes | Después |
+  |---|---|---|---|
+  | `Caro`, la de arriba | 152 600 | 200, 281 KB | 400 `TOO_MANY_REQUESTS` |
+  | cuatro `pedidos` completos con alias | 17 200 | 200, 45 KB | 400 `TOO_MANY_REQUESTS` |
+  | los mismos cuatro con `limite: 5` | 1 720 | 200 | 200 |
+  | la barra (`pendientes` y `enPreparacion`) | 8 600 | 200 | 200, la misma cantidad de datos |
+  | `pedidos(limite: 51)` | 100 | `BAD_USER_INPUT` | `BAD_USER_INPUT`, del resolver |
+
+- **Cómo se corrigió** — Con un tope de costo por operación y la paginación del grupo.
+
+  **El modelo.** El costo estima cuántos campos va a resolver el servidor:
+
+  | Campo | Costo |
+  |---|---|
+  | escalar | 1 |
+  | objeto | 1 + su selección |
+  | lista | `n` × (1 + su selección) |
+  | introspección (`__…`) | 0 |
+
+  `n` es el `limite` pedido si es un entero entre 1 y 50, 20 para `Pedido.items` (el máximo de ítems por pedido) y 50 para cualquier otra lista. Un pedido completo, con mesa e ítems, cuesta 86, y una lista de 50, 4 300.
+
+  **El máximo es 15 000.** La pantalla más cara es la barra, con 8 600 (10 700 si suma `total` y `subtotal`), así que queda margen. Entran tres listas completas de pedidos (12 900) y no cuatro (17 200). La lista de pedidos anidada de arriba cuesta diez veces el tope.
+
+  **La paginación.** `productos` (Gian, `f2-catalogo`) y `pedidos` (Kloster, `f1-cola-barra`) aceptan un `limite` de 1 a 50, con 50 por defecto, validado con Zod en sus resolvers. Las dos medidas se complementan: el `limite` acota cada lista y el costo acota la combinación. Pedir menos elementos baja el costo. Un `limite` fuera de rango cuenta como 50 y llega al resolver, que responde su `BAD_USER_INPUT`.
+
+  **El código.** En `src/graphql/seguridad.ts`, con `graphql-query-complexity` 2.0.0:
+  - `estimadorCosto` aplica el modelo y `calcularCosto` lo corre con `getComplexity`, que resuelve los fragmentos, las variables y la operación elegida.
+  - `pluginLimiteCosto` compara con `LIMITE_COSTO` en `didResolveOperation`, por los mismos motivos que la falla 26: conserva `TOO_MANY_REQUESTS` y corre antes de ejecutar. El estado es 400 y no 429 porque repetir la operación más tarde no sirve. Se registra en `crearServidorApollo()` después de `pluginLimiteAlias`.
+  - Con variables inválidas el plugin no opina: Apollo responde `BAD_USER_INPUT` sin ejecutar ningún campo.
+  - Si la librería no puede medir la operación (más de 10 000 nodos o un argumento inválido), se rechaza como demasiado costosa. Dejarla pasar permitiría esquivar el tope: un argumento obligatorio en `null` hace fallar solo su campo, y la parte cara se ejecutaría igual.
+
+- **Test que la cubre**
+  - `tests/unit/costo.test.ts` (`npm test`) prueba `calcularCosto` sobre el esquema real, con costos exactos:
+    - CA-1 a CA-3: un objeto suma sus campos, la introspección no cuesta y los fragmentos cuentan donde se usan.
+    - CA-4 a CA-7: una lista cuenta 50, el `limite` la baja también desde las variables, uno fuera de rango cuenta 50 y los ítems cuentan 20.
+  - `tests/seguridad/falla-28-costo.test.ts` (`npm run test:seguridad`):
+    - CA-8: por HTTP, la consulta anidada da 400 y `TOO_MANY_REQUESTS`, sin `data`, y `contadorConsultas` de `db.ts` confirma que no se tocó la base.
+    - CA-9: cuatro listas completas con alias se rechazan también para la barista.
+    - CA-10: la respuesta no trae el costo, el máximo ni nombres de campos, y `extensions` trae solo `code`.
+    - CA-11 a CA-13: la barra, la consulta paginada y el `limite` fuera de rango no se rechazan por costo.
+
+  En el rojo fallaban los siete unitarios y CA-8 a CA-10. Los dos casos que la librería no puede medir y el de las variables inválidas se comprobaron a mano; no tienen un test propio.
+
+- **Qué cambiaríamos en un proyecto real** — El tope es por operación: nada impide mandar muchas operaciones de 14 000. En un proyecto real sumaríamos un presupuesto de costo por usuario y por minuto, guardado en Redis, y persisted queries para el front propio. Además:
+  - Acotaríamos la expansión de fragmentos antes de los controles de alias y profundidad. Los dos recorren cada uso de un fragmento, así que una cadena de fragmentos que se duplican los hace trabajar de forma exponencial antes de llegar al tope de costo. Es una limitación actual, no solo una mejora.
+  - Ajustaríamos los pesos con tiempos medidos: hoy un escalar y un campo que consulta la base cuestan lo mismo.
+  - Paginaríamos `resenas`, `usuarios` y `reportePorOrigen`, que no tienen `limite` y cuentan 50.
+  - Registraríamos en los logs el costo de las operaciones rechazadas, sin mandárselo al cliente.
 
 ## Falla 29
 
