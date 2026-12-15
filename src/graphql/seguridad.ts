@@ -8,7 +8,9 @@ import {
   type GraphQLFormattedError,
   type OperationDefinitionNode,
   type SelectionSetNode,
+  type ValidationRule,
 } from 'graphql';
+import depthLimit from 'graphql-depth-limit';
 
 import { origenPermitido } from '../middleware/csrf';
 import type { Contexto } from './contexto';
@@ -16,7 +18,7 @@ import { CODIGOS } from './errores';
 
 /**
  * Límites de seguridad de la API GraphQL.
- * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores, f3-csrf, f3-falla-26, f3-falla-31 y f3-falla-32
+ * Dueño: Alejo (Fase 3). Specs: openspec/changes/f3-errores, f3-csrf, f3-falla-26, f3-falla-27, f3-falla-31 y f3-falla-32
  */
 
 // --- formatError -------------------------------------------------------------
@@ -183,6 +185,24 @@ export const pluginLimiteAlias: ApolloServerPlugin<Contexto> = {
     };
   },
 };
+
+// --- Falla 27: profundidad --------------------------------------------------
+
+/**
+ * Máximo de niveles de anidamiento por operación (AGENTS.md). Un campo está en
+ * el nivel igual a la cantidad de { } que lo rodean. La barra usa 3.
+ */
+export const LIMITE_PROFUNDIDAD = 6;
+
+/**
+ * Falla 27: rechaza en la validación, antes de ejecutar, cualquier operación del
+ * documento con un campo más hondo que LIMITE_PROFUNDIDAD. Sigue los fragmentos
+ * sin sumar un nivel por ellos, corta los ciclos apenas pasa el tope e ignora
+ * los campos __…. Apollo lo devuelve como GRAPHQL_VALIDATION_FAILED con HTTP
+ * 400, y formatError cambia el mensaje de la librería (en inglés, con el nombre
+ * de la operación) por el fijo de validación.
+ */
+export const reglaProfundidad: ValidationRule = depthLimit(LIMITE_PROFUNDIDAD);
 
 // --- Falla 29: batching ------------------------------------------------------
 

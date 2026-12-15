@@ -165,11 +165,83 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
 **Responsable** — Alejo.
 
-- Qué es — Pendiente.
-- Cómo se observó y evidencia — Pendiente.
-- Cómo se corrigió — Pendiente.
-- Test que la cubre — Pendiente.
-- Qué cambiaríamos en un proyecto real — Pendiente.
+- **Qué es** — Consultas profundas. El esquema tiene un ciclo: `Pedido.mesa` lleva a una `Mesa`, y `Mesa.pedidos` vuelve a la lista de pedidos de esa mesa. Una consulta como `pedidos { mesa { pedidos { mesa { pedidos … } } } }` se puede anidar sin fin, y cada par de niveles multiplica las filas por la cantidad de pedidos de la mesa. Con un documento de pocos cientos de bytes, alguien con sesión de personal hace que el servidor arme respuestas enormes y que la base resuelva miles de campos. La autorización por campo de la falla 30 limita quién llega a `Mesa.pedidos`, pero no cuán hondo.
+
+- **Cómo se observó y evidencia** — Con la app en `NODE_ENV=test npm start`: antes del fix, con el commit `84cbc91` en el puerto 3002; después, con el commit `feat: falla 27, profundidad (verde)` en el puerto 3001. En los dos servidores se inició sesión como barista (la cookie queda en un archivo) y se crearon 3 pedidos en la mesa 1:
+
+  ```
+  $ curl -s -c barista.txt -X POST http://localhost:3002/graphql -H 'Content-Type: application/json' \
+      -d '{"query":"mutation Login { login(usuario: \"barista\", contrasena: \"Barista#Origen2026\") { id rol } }"}'
+  {"data":{"login":{"id":"2","rol":"BARISTA"}}}
+
+  $ curl -s -b barista.txt -X POST http://localhost:3002/graphql -H 'Content-Type: application/json' \
+      -d '{"query":"mutation Nuevo { crearPedido(input: { mesaId: 1, items: [{ productoId: \"1\", cantidad: 1 }] }) { id } }"}'
+  {"data":{"crearPedido":{"id":"1"}}}      ← ×3
+  ```
+
+  La consulta honda se arma en la shell, alternando `mesa` y `pedidos` debajo de la query raíz `pedidos`, con `id` en el nivel 10:
+
+  ```
+  $ SEL='id'; for n in $(seq 9 -1 1); do
+      if [ $((n % 2)) = 1 ]; then SEL="mesa { $SEL }"; else SEL="pedidos { $SEL }"; fi; done
+  $ echo "query Honda { pedidos { $SEL } }"
+  query Honda { pedidos { mesa { pedidos { mesa { pedidos { mesa { pedidos { mesa { pedidos { mesa { id } } } } } } } } } } }
+  ```
+
+  Antes del fix, la consulta se ejecuta entera. Con solo 3 pedidos, el nivel 9 tiene 243 copias de la misma mesa (3⁵). Con 16 niveles, una consulta de menos de 200 bytes devolvió 206 KB en 0,26 s, y cada pedido más en la mesa multiplica ese tamaño:
+
+  ```
+  $ curl -s -i -b barista.txt -X POST http://localhost:3002/graphql -H 'Content-Type: application/json' \
+      -d "{\"query\":\"query Honda { pedidos { $SEL } }\"}"
+  HTTP/1.1 200 OK
+  {"data":{"pedidos":[{"mesa":{"pedidos":[{"mesa":{"pedidos":[{"mesa":{"pedidos":[{"mesa":{"pedidos":[{"mesa":{"id":"1"}},{"mesa":{"id":"1"}}, …   ← 7643 bytes, 243 mesas en el nivel 9, sin errors
+
+  16 niveles → HTTP 200, 206660 bytes, 0,26 s
+  ```
+
+  Después del fix, la misma consulta se rechaza en la validación, sin ejecutar ningún campo, con el mensaje fijo de `f3-errores`. No repite el nombre de la operación ni el texto en inglés de la librería. Seis niveles se siguen aceptando, siete no, y la consulta de la barra pasa:
+
+  ```
+  $ curl -s -i -b barista.txt -X POST http://localhost:3001/graphql … -d "{\"query\":\"query Honda { pedidos { $SEL } }\"}"
+  HTTP/1.1 400 Bad Request
+  {"errors":[{"message":"La operación no es válida para el esquema.","locations":[{"line":1,"column":76}],"extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}
+
+  6 niveles  → HTTP 200 con data
+  7 niveles  → HTTP 400, GRAPHQL_VALIDATION_FAILED
+  16 niveles → HTTP 400, GRAPHQL_VALIDATION_FAILED, 159 bytes
+
+  $ curl -s -i -b barista.txt -X POST http://localhost:3001/graphql … \
+      -d '{"query":"query ColaBarra { pendientes: pedidos(estado: PENDIENTE) { id estado mesa { numero } items { cantidad producto { nombre } } } }"}'
+  HTTP/1.1 200 OK
+  {"data":{"pendientes":[{"id":"1","estado":"PENDIENTE","mesa":{"numero":1},"items":[{"cantidad":1,"producto":{"nombre":"Espresso Pocillo Brasil"}}]}, …]}}
+  ```
+
+  Un fragmento que se usa a sí mismo (`fragment Vuelta on Mesa { pedidos { mesa { ...Vuelta } } }`) responde enseguida con HTTP 400 y dos errores `GRAPHQL_VALIDATION_FAILED`: uno por profundidad y otro de la regla estándar `NoFragmentCycles`.
+
+- **Cómo se corrigió** — Con la librería `graphql-depth-limit` 1.1.0, la que sugiere la consigna, ya instalada:
+  - `src/graphql/seguridad.ts`: `LIMITE_PROFUNDIDAD = 6`, el tope que fijó el grupo (AGENTS.md), y `reglaProfundidad = depthLimit(LIMITE_PROFUNDIDAD)`, tipada como `ValidationRule` de graphql-js. La consulta más honda del front, la de la barra, usa 3 niveles.
+  - `src/graphql/servidor.ts`: `validationRules: [reglaProfundidad]` en `crearServidorApollo()`. La regla corre en la validación, así que el rechazo llega antes de ejecutar cualquier resolver y no toca la base.
+  - `src/graphql/graphql-depth-limit.d.ts`: la librería no trae tipos y TypeScript estricto no deja importarla sin declaración. Se declaró la firma a mano, sin `any`, para no sumar `@types/graphql-depth-limit` a `package.json`, que está congelado.
+  - La profundidad de un campo es la cantidad de `{ }` que lo rodean. Los fragmentos, con nombre o inline, no suman un nivel: sus campos cuentan donde se usan, así que esconder la anidación en un fragmento no sirve. Los campos `__…` de introspección no cuentan.
+  - A diferencia de la falla 26, se dejó el código que pone Apollo, `GRAPHQL_VALIDATION_FAILED`: un documento demasiado hondo es un documento que el servidor no acepta. `formatError` reemplaza el mensaje de la librería (`'Honda' exceeds maximum operation depth of 6`) por el fijo de validación.
+
+- **Test que la cubre** — `tests/seguridad/falla-27-profundidad.test.ts` (`npm run test:seguridad`):
+  - CA-1: seis niveles se aceptan.
+  - CA-2: un fragmento con nombre cuenta donde se usa: si deja un campo en el nivel 7, se rechaza.
+  - CA-3: un fragmento inline no agrega un nivel.
+  - CA-4: por HTTP, siete niveles dan 400 y `GRAPHQL_VALIDATION_FAILED`, sin `data`, y `contadorConsultas` de `db.ts` confirma que no se ejecutó ninguna consulta a la base.
+  - CA-5: una anidación hasta el nivel 50 se rechaza también para la barista, que puede leer `Mesa.pedidos`.
+  - CA-6: un fragmento que se usa a sí mismo no cuelga el servidor.
+  - CA-7: el mensaje no repite el nombre de la operación ni el texto de la librería, y `extensions` trae solo `code`.
+  - CA-8: la consulta de la barra pasa la validación.
+
+  En el rojo fallaban CA-2, CA-4, CA-5 y CA-7. CA-6 pasaba porque `NoFragmentCycles` de graphql-js ya rechaza el ciclo. Queda como test de regresión: comprueba que la regla de profundidad no cuelga el servidor con un fragmento cíclico.
+
+- **Qué cambiaríamos en un proyecto real** — La profundidad es una medida de la forma del documento y no del trabajo: seis niveles de listas de 50 siguen siendo muchas filas. En un proyecto real lo combinaríamos con un análisis de costo por campo (falla 28) y con persisted queries para el front propio. Además:
+  - Revisaríamos si el ciclo `Pedido.mesa` → `Mesa.pedidos` hace falta en el esquema o si alcanza con una de las dos direcciones.
+  - Elegiríamos una librería mantenida o una regla propia y chica. `graphql-depth-limit` 1.1.0 no tiene mantenimiento activo, y la cubrimos con estos tests para detectar si una versión futura de graphql-js la rompe.
+  - Sumaríamos a `check:security` un control que falle si se quita `reglaProfundidad` de `validationRules`.
+  - Registraríamos en los logs las operaciones rechazadas por profundidad, con la profundidad medida (el callback de la librería la da), porque un pico suele indicar un intento de abuso.
 
 ## Falla 28
 

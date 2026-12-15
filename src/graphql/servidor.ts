@@ -15,6 +15,7 @@ import {
   pluginLimiteAlias,
   pluginSinSugerencias,
   rechazarLotes,
+  reglaProfundidad,
   verificarOrigenGraphQL,
 } from './seguridad';
 
@@ -62,6 +63,8 @@ export function crearServidorApollo(entorno: string = config.nodeEnv): ApolloSer
     // Falla 31: sin «Did you mean…» en ningún entorno. La opción de Apollo limpia
     // la validación; pluginSinSugerencias cubre además los errores de variables.
     hideSchemaDetailsFromClientErrors: true,
+    // Falla 27: más de LIMITE_PROFUNDIDAD niveles se rechaza en la validación.
+    validationRules: [reglaProfundidad],
     // Sin Sandbox ni landing page en ningún entorno: GET /graphql nunca da HTML.
     // Falla 26: más de LIMITE_ALIAS alias se rechaza antes de ejecutar.
     plugins: [ApolloServerPluginLandingPageDisabled(), pluginSinSugerencias, pluginLimiteAlias],
