@@ -1,6 +1,6 @@
 # Seguridad en GraphQL
 
-Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sección con lo observado, la corrección y el test correspondiente.
+Registro de las fallas 25 a 32 del final. Cada sección explica qué es la falla, cómo se observó, cómo se corrigió, qué test la cubre y qué cambiaríamos en un proyecto real.
 
 ## Falla 25
 
@@ -169,7 +169,7 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
 - **Qué es** — Consultas profundas. El esquema tiene un ciclo: `Pedido.mesa` lleva a una `Mesa`, y `Mesa.pedidos` vuelve a la lista de pedidos de esa mesa. Una consulta como `pedidos { mesa { pedidos { mesa { pedidos … } } } }` se puede anidar sin fin, y cada par de niveles multiplica las filas por la cantidad de pedidos de la mesa. Con un documento de pocos cientos de bytes, alguien con sesión de personal hace que el servidor arme respuestas enormes y que la base resuelva miles de campos. La autorización por campo de la falla 30 limita quién llega a `Mesa.pedidos`, pero no cuán hondo.
 
-- **Cómo se observó y evidencia** — Con la app en `NODE_ENV=test npm start`: antes del fix, con el commit `84cbc91` en el puerto 3002; después, con el commit `feat: falla 27, profundidad (verde)` en el puerto 3001. En los dos servidores se inició sesión como barista (la cookie queda en un archivo) y se crearon 3 pedidos en la mesa 1:
+- **Cómo se observó y evidencia** — Con la app en `NODE_ENV=test npm start`: antes del fix, con el commit `84cbc91` en el puerto 3002; después, con el commit `f67b9d4` en el puerto 3001. En los dos servidores se inició sesión como barista (la cookie queda en un archivo) y se crearon 3 pedidos en la mesa 1:
 
   ```
   $ curl -s -c barista.txt -X POST http://localhost:3002/graphql -H 'Content-Type: application/json' \
@@ -251,7 +251,7 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
 
 - **Qué es** — Consultas costosas. Una operación de pocos niveles y sin alias igual puede pedir muchísimas filas si mete una lista adentro de otra. `pedidos { mesa { pedidos { items { producto { nombre } } } } }` respeta el tope de profundidad (falla 27) y el de alias (falla 26), pero recorre hasta 50 pedidos, hasta 50 pedidos de la mesa de cada uno y hasta 20 ítems de cada pedido. En el REST del TP4 cada ruta tenía una forma fija. En GraphQL la forma la arma el cliente, así que hay que limitar cuánto trabajo puede pedir.
 
-- **Cómo se observó y evidencia** — Con la app en `NODE_ENV=test npm start`: antes del fix, con el commit `6db0e3b` en el puerto 3002; después, con el commit `feat: falla 28, costo (verde)` en el puerto 3001. En los dos servidores se inició sesión como barista y se crearon 50 pedidos de 2 ítems en la mesa 1:
+- **Cómo se observó y evidencia** — Con la app en `NODE_ENV=test npm start`: antes del fix, con el commit `6db0e3b` en el puerto 3002; después, con el commit `a9a3edd` en el puerto 3001. En los dos servidores se inició sesión como barista y se crearon 50 pedidos de 2 ítems en la mesa 1:
 
   ```
   $ curl -s -c barista.txt -X POST http://localhost:3002/graphql -H 'Content-Type: application/json' \
@@ -527,7 +527,7 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
   {"data":{"__typename":"Query"}}
   ```
 
-  Ninguna respuesta contiene `PayloadTooLargeError`, `entity.too.large` ni `102400`. El log del servidor registra solo el tipo y el status, por ejemplo `[graphql] cuerpo rechazado { type: 'entity.too.large', status: 413 }`. Un JSON roto a `/api/comentarios` sigue respondiendo como antes: 400 `{"error":"Solicitud inválida."}`.
+  Ninguna respuesta contiene `PayloadTooLargeError`, `entity.too.large` ni `102400`. El log del servidor registra solo el tipo y el status, por ejemplo `[graphql] cuerpo rechazado { type: 'entity.too.large', status: 413 }`. La API REST todavía existía cuando se hizo esta prueba, y no cambió: un JSON roto a `/api/comentarios` seguía dando 400 `{"error":"Solicitud inválida."}`. Esa ruta se eliminó después, en `f3-limpieza-rest`.
 
 - **Cómo se corrigió** — En `src/graphql/seguridad.ts` y `src/graphql/servidor.ts`.
   1. La constante `LIMITE_CUERPO_GRAPHQL = '100kb'` y `express.json({ limit: LIMITE_CUERPO_GRAPHQL })` en `montarGraphQL()`. El límite queda explícito y en un solo lugar. Se mide después de descomprimir, así que un gzip chico que se expande no lo esquiva.
@@ -536,7 +536,7 @@ Registro de las fallas 25 a 32 del final. Cada responsable va a completar su sec
      - `entity.parse.failed` → 400 con «El cuerpo de la petición no es un JSON válido.».
      - Cualquier otro error del parser → su status 4xx con «Solicitud inválida.».
 
-     Todos responden con `responderErrorGraphQL` y `BAD_REQUEST`, el mismo formato que los rechazos de origen y de lotes. Lo que no es un error del parser sigue con `next(err)` al manejador global. El manejador de REST (`src/middleware/errores.ts`) no se tocó.
+     Todos responden con `responderErrorGraphQL` y `BAD_REQUEST`, el mismo formato que los rechazos de origen y de lotes. Lo que no es un error del parser sigue con `next(err)` al manejador global. Ese manejador (`src/middleware/errores.ts`), que atiende los errores fuera de `/graphql`, no se tocó.
 
   La cadena de `/graphql` queda así: `verificarOrigenGraphQL` → `express.json({ limit })` → `rechazarLotes` → Apollo → `manejarErroresCuerpo`.
 
