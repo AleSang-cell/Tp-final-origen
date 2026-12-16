@@ -6,7 +6,7 @@ Trabajo final de **Programación IV (UTN FRBB)**. Valentina abrió una cafeterí
 
 | Sección | Responsable | Estado |
 | --- | --- | --- |
-| Herramienta SDD | Naza | OpenSpec 2.3.0 con Claude Code. El contexto está en [openspec/config.yaml](openspec/config.yaml) y las reglas del agente en [AGENTS.md](AGENTS.md). |
+| Herramienta SDD | Naza | El equipo usa OpenSpec 2.3.0 con Claude Code. En la Fase 4, Naza también usó Codex. El contexto está en [openspec/config.yaml](openspec/config.yaml) y las reglas del agente en [AGENTS.md](AGENTS.md). |
 | Levantar el proyecto | Alejo | Documentado abajo, con Docker. La API es GraphQL, en `POST /graphql`. |
 | Pruebas | Alejo | Abajo están los comandos de las pruebas unitarias, de resolvers, de integración y de seguridad (Vitest), las E2E (Playwright) y el checklist. |
 | Esquema SDL final | Gian | `src/graphql/schema.graphql` (contrato congelado). Los tipos de TypeScript se generan con `npm run codegen` en `src/graphql/generado.ts`, que no se versiona. |
