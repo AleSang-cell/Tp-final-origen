@@ -15,5 +15,5 @@
 ## 3. Cierre
 
 - [x] 3.1 `npm test`, `npm run test:seguridad` y `npm run typecheck` en verde (queda en rojo solo el test legacy de `pg_roles`, anterior a esta fase; se avisa a Alejo)
-- [ ] 3.2 Avisar a Naza que `barra.html` puede usar datos reales
+- [x] 3.2 Avisar a Naza que `barra.html` puede usar datos reales (hecho: `barra.js` ya usa `pedidos` y `cambiarEstadoPedido`)
 - [x] 3.3 Archivar el cambio de OpenSpec al mergear
