@@ -56,6 +56,7 @@ El resolver llama a `validar(nuevoPedidoSchema, input)` (helper de la pieza 0.B)
 
 - **Transacciones en pg-mem:** `BEGIN`/`ROLLBACK` sobre el adaptador de pg-mem puede comportarse distinto del PostgreSQL real. Mitigación: validar todo antes de escribir (paso 2), de modo que el `ROLLBACK` sea la segunda línea de defensa, y correr CA-14 también con `DB_EN_MEMORIA=0`.
 - **`ALTER TABLE ADD COLUMN IF NOT EXISTS` en pg-mem:** puede no estar soportado. Si falla, la columna se declara directamente en el `CREATE TABLE` del esquema y se anota en el PR.
+- **Resultado:** `ADD COLUMN IF NOT EXISTS` funciona en pg-mem. `ROLLBACK` no: pg-mem deja la fila insertada. Los tests no cubren el `ROLLBACK`; la validación previa (paso 2) evita escrituras parciales por entrada inválida.
 - **IDs seed no estables:** los tests buscan productos por nombre, nunca por id fijo (los «5» y «19» de la consigna dependen del seed).
 - **Errores de tipo (CA-10):** los rechaza el propio GraphQL antes del resolver; la forma exacta del mensaje la define Apollo, por eso el test comprueba el código y no el texto.
 - **Productos inactivos:** `productos.activo` existe en la base, pero el service del TP4 no lo filtra. Esta spec **no** cambia ese comportamiento; si el catálogo (Gian) decide ocultar inactivos, se coordina en su spec.

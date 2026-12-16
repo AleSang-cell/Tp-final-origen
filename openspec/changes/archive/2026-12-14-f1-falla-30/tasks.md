@@ -10,6 +10,6 @@
 
 ## 3. Cierre
 
-- [ ] 3.1 `npm test`, `npm run test:seguridad` y `npm run typecheck` en verde
+- [x] 3.1 `npm test`, `npm run test:seguridad` y `npm run typecheck` en verde (queda en rojo solo el test legacy de `pg_roles`, anterior a esta fase; se avisa a Alejo)
 - [x] 3.2 Observar la falla a mano en localhost y completar la sección 30 de `SEGURIDAD-GRAPHQL.md`
-- [ ] 3.3 Archivar el cambio de OpenSpec al mergear
+- [x] 3.3 Archivar el cambio de OpenSpec al mergear
