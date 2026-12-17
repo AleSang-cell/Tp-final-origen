@@ -77,16 +77,6 @@ export async function obtenerActivo(id: Id): Promise<ProductoConPrecio | null> {
   return { ...rows[0], precio: calcularPrecio(rows[0]) };
 }
 
-/** Obtiene un producto por id. */
-export async function obtener(id: Id): Promise<ProductoConPrecio | null> {
-  const { rows } = await db.query<Producto>(
-    'SELECT * FROM productos WHERE id = $1',
-    [id]
-  );
-  if (!rows[0]) return null;
-  return { ...rows[0], precio: calcularPrecio(rows[0]) };
-}
-
 /** Crea un producto nuevo. */
 export async function crear(datos: DatosProductoEntrada): Promise<Producto> {
   const { rows } = await db.query<Producto>(
@@ -140,10 +130,3 @@ export async function eliminar(id: Id): Promise<Producto | null> {
   return rows[0] || null;
 }
 
-/** Lista las variedades disponibles en el catálogo. */
-export async function variedades(): Promise<string[]> {
-  const { rows } = await db.query<{ variedad: string }>(
-    "SELECT DISTINCT variedad FROM productos WHERE variedad IS NOT NULL ORDER BY variedad"
-  );
-  return rows.map((r) => r.variedad);
-}
