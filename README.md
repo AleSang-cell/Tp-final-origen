@@ -11,7 +11,7 @@ Trabajo final de **Programación IV (UTN FRBB)**. Valentina abrió una cafeterí
 | Pruebas | Alejo | Abajo están los comandos de las pruebas unitarias, de resolvers, de integración y de seguridad (Vitest), las E2E (Playwright) y el checklist. |
 | Esquema SDL final | Gian | `src/graphql/schema.graphql` (contrato congelado). Los tipos de TypeScript se generan con `npm run codegen` en `src/graphql/generado.ts`, que no se versiona. |
 | Ejemplos de operaciones de pedidos | Kloster | `crearPedido`, `pedido`, `pedidos` y `cambiarEstadoPedido` en [docs/operaciones/pedidos.md](docs/operaciones/pedidos.md). |
-| Ejemplos de operaciones de catálogo, sesión y administración | Gian | Catálogo, sesión, reseñas, administración y subida de imágenes en [docs/operaciones/catalogo-sesion-admin.md](docs/operaciones/catalogo-sesion-admin.md), con variables, respuestas y errores. Las operaciones del panel se suman con `f2-panel`. |
+| Ejemplos de operaciones de catálogo, sesión y administración | Gian | Catálogo, sesión, reseñas, administración, panel y subida de imágenes en [docs/operaciones/catalogo-sesion-admin.md](docs/operaciones/catalogo-sesion-admin.md), con variables, respuestas y errores. |
 | Video de entrega | Kloster | Pendiente el enlace. |
 
 - [Seguridad GraphQL](SEGURIDAD-GRAPHQL.md)
