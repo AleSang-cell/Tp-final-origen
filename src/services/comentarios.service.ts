@@ -28,14 +28,6 @@ export interface NuevoComentario {
  * innerHTML) o, mejor, sanitizar en el servidor y aplicar CSP como capa extra.
  */
 
-/** Lista todos los comentarios, del más nuevo al más viejo. */
-export async function listar(): Promise<Comentario[]> {
-  const { rows } = await db.query<Comentario>(
-    'SELECT * FROM comentarios ORDER BY id DESC'
-  );
-  return rows;
-}
-
 /**
  * Las 50 reseñas más nuevas (GraphQL, f2-resenas; parte de la falla 28).
  * El 50 va escrito en la consulta: es una constante del código, no una entrada
@@ -60,11 +52,3 @@ export async function crear({ autor, texto, calificacion }: NuevoComentario): Pr
   return rows[0];
 }
 
-/** Elimina un comentario. */
-export async function eliminar(id: number | string): Promise<Comentario | null> {
-  const { rows } = await db.query<Comentario>(
-    'DELETE FROM comentarios WHERE id = $1 RETURNING *',
-    [id]
-  );
-  return rows[0] || null;
-}
