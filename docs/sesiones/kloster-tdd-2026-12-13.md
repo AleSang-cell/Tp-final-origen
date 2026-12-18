@@ -8,7 +8,7 @@
 
 ## Qué es este archivo
 
-Es un **extracto** de la sesión real, tomado de la transcripción de Claude Code. Los mensajes de Luciano y de Claude están **textuales**. Las llamadas a herramientas están resumidas, y los resultados de los tests y del ataque, copiados tal cual.
+Es un **extracto** de la sesión real, tomado de la transcripción de Claude Code. Lo armó el mismo agente a pedido de Luciano: los títulos y las explicaciones fuera de las citas son del agente. Los mensajes de Luciano y de Claude están **textuales**. Las llamadas a herramientas están resumidas, y los resultados de los tests y del ataque, copiados tal cual.
 
 Se dejó afuera lo que no es de este ciclo: el resto de la sesión (otras funcionalidades de la Fase 1) y datos personales de la máquina. Las rutas absolutas se acortaron a rutas del repositorio.
 
@@ -187,11 +187,3 @@ b1c68d0 test: falla 30 (rojo)
 ```
 
 La evidencia de antes y después quedó en la sección 30 de `SEGURIDAD-GRAPHQL.md`.
-
-## Qué muestra esta sesión
-
-- **Rojo antes que verde:** el test falló por la razón correcta (3 en rojo, 4 en verde) y se commiteó solo, antes del arreglo.
-- **El test no se tocó para pasar:** el arreglo fue de código (`requiereRol`), no del test.
-- **La falla se observó de verdad:** el ataque se ejecutó sobre PostgreSQL 16 antes y después, no solo en los tests.
-- **El agente frenó antes de borrar:** comprobó de qué proyecto eran los contenedores y volúmenes y no tocó los del TP 4.
-- **Límite declarado:** el agente avisó que `pedido(id)` sigue siendo enumerable por ids correlativos, y eso quedó escrito en la documentación.
