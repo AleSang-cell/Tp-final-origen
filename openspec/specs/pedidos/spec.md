@@ -108,20 +108,6 @@ Los valores del `input` MUST llegar a SQL solo como parámetros, y los mensajes 
 - **WHEN** (Dado un pedido con `productoId: "<script>alert(1)</script>"`, Cuando ejecuta `crearPedido`)
 - **THEN** (Entonces el `message` del error no contiene el texto `<script>` ni el valor enviado)
 
-### Requirement: Mesas de la base
-
-El sistema MUST tener las mesas 1 a 12 sembradas, y la columna `pedidos.mesa_id` MUST ser nullable con clave foránea a `mesas`. La columna `pedidos.mesa` (texto) se conserva para REST hasta el cierre.
-
-#### Scenario: CA-17 · Las doce mesas existen y la 4 está entre ellas
-
-- **WHEN** (Dada la base recién creada con el esquema, Cuando se consulta la tabla `mesas`)
-- **THEN** (Entonces hay 12 filas con `numero` de 1 a 12)
-
-#### Scenario: CA-18 · REST sigue creando pedidos con la columna vieja
-
-- **WHEN** (Dada la migración aplicada, Cuando se crea un pedido por la función `crear()` que usa REST, con `mesa` como texto)
-- **THEN** (Entonces el pedido se crea con `mesa` en texto y `mesa_id` nulo, y los tests legacy siguen en verde)
-
 ### Requirement: Consultar un pedido por id sin sesión
 
 El sistema MUST devolver el estado, los ítems (con producto, cantidad y subtotal) y el total de un pedido existente a cualquier cliente, con o sin sesión. Los estados MUST salir con los nombres del esquema (`PENDIENTE`, no `abierto`).
@@ -368,3 +354,31 @@ Los filtros MUST llegar a SQL solo como parámetros.
 
 - **WHEN** (Dado un barista, Cuando ejecuta `pedidos` con la variable `mesaId` en `"4 OR 1=1"`)
 - **THEN** (Entonces recibe un error por tipo inválido y la tabla `pedidos` conserva sus filas)
+
+### Requirement: Mesas sembradas
+
+El sistema MUST tener las mesas 1 a 12 sembradas, y la columna `pedidos.mesa_id` MUST ser nullable con clave foránea a `mesas`. La columna `pedidos.mesa` (texto) se conserva sin uso.
+
+#### Scenario: CA-17 · Las doce mesas existen y la 4 está entre ellas
+
+- **WHEN** (Dada la base recién creada con el esquema, Cuando se consulta la tabla `mesas`)
+- **THEN** (Entonces hay 12 filas con `numero` de 1 a 12)
+
+#### Scenario: CA-18 · Un pedido de GraphQL guarda la mesa por id
+
+- **WHEN** (Dada la base con las mesas sembradas, Cuando se ejecuta `crearPedido` con `mesaId: 4`)
+- **THEN** (Entonces el pedido queda con `mesa_id` igual al id de la mesa 4 y la columna `mesa` (texto) en nulo)
+
+### Requirement: El servicio de pedidos solo expone GraphQL
+
+`src/services/pedidos.service.ts` MUST exponer únicamente `crearDesdeGraphQL`, `obtenerParaSeguimiento`, `listarCola` y `cambiarEstadoValidando`. No MUST conservar funciones que solo usaba REST.
+
+#### Scenario: CA-19 · Las funciones exportadas son las de GraphQL
+
+- **WHEN** (Dado el módulo `pedidos.service`, Cuando se listan sus funciones exportadas)
+- **THEN** (Entonces son exactamente `cambiarEstadoValidando`, `crearDesdeGraphQL`, `listarCola` y `obtenerParaSeguimiento`)
+
+#### Scenario: CA-20 · Las operaciones de GraphQL siguen igual
+
+- **WHEN** (Dadas las operaciones `crearPedido`, `pedido`, `pedidos` y `cambiarEstadoPedido`, Cuando se ejecutan sus tests)
+- **THEN** (Entonces todos pasan sin cambios)

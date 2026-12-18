@@ -1,11 +1,11 @@
 /**
- * Tabla de mesas y convivencia con REST (spec f1-pedidos-crear).
+ * Tabla de mesas y pedidos de GraphQL (specs f1-pedidos-crear y f1-limpieza-pedidos).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import * as db from '../../src/db';
-import * as pedidosService from '../../src/services/pedidos.service';
 import { cerrarBase, prepararBase } from '../helpers/base';
+import { ejecutar } from '../helpers/graphql';
 
 beforeAll(prepararBase);
 afterAll(cerrarBase);
@@ -17,14 +17,21 @@ describe('mesas', () => {
     expect(rows.map((r) => r.numero)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   });
 
-  it('CA-18: REST sigue creando pedidos con la mesa en texto', async () => {
-    const creado = await pedidosService.crear({ mesa: '4', cliente: 'Ana', items: [] });
+  it('CA-18: un pedido de GraphQL guarda la mesa por id', async () => {
+    const { rows: productos } = await db.query<{ id: number }>('SELECT id FROM productos LIMIT 1');
+    const resultado = await ejecutar<{ crearPedido: { id: string } }>(
+      `mutation CrearPedido($input: NuevoPedidoInput!) {
+        crearPedido(input: $input) { id }
+      }`,
+      { input: { mesaId: 4, items: [{ productoId: String(productos[0].id), cantidad: 1 }] } }
+    );
+    const { rows: mesa } = await db.query<{ id: number }>('SELECT id FROM mesas WHERE numero = 4');
 
-    const { rows } = await db.query<{ mesa: string; mesa_id: number | null }>(
+    const { rows } = await db.query<{ mesa: string | null; mesa_id: number | null }>(
       'SELECT mesa, mesa_id FROM pedidos WHERE id = $1',
-      [creado?.id]
+      [resultado.data?.crearPedido.id]
     );
 
-    expect(rows).toEqual([{ mesa: '4', mesa_id: null }]);
+    expect(rows).toEqual([{ mesa: null, mesa_id: mesa[0].id }]);
   });
 });
