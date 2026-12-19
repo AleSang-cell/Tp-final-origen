@@ -9,7 +9,7 @@ Trabajo final de **Programación IV (UTN FRBB)**. Valentina abrió una cafeterí
 | Herramienta SDD | Naza | El equipo usa OpenSpec 2.3.0 con Claude Code. En la Fase 4, Naza también usó Codex. El contexto está en [openspec/config.yaml](openspec/config.yaml) y las reglas del agente en [AGENTS.md](AGENTS.md). |
 | Levantar el proyecto | Alejo | Documentado abajo, con Docker. La API es GraphQL, en `POST /graphql`. |
 | Pruebas | Alejo | Abajo están los comandos de las pruebas unitarias, de resolvers, de integración y de seguridad (Vitest), las E2E (Playwright) y el checklist. |
-| Esquema SDL final | Gian | `src/graphql/schema.graphql` (contrato congelado). Los tipos de TypeScript se generan con `npm run codegen` en `src/graphql/generado.ts`, que no se versiona. |
+| Esquema SDL final | Gian | Copiado abajo, en [Esquema SDL final](#esquema-sdl-final). El archivo es `src/graphql/schema.graphql` (contrato congelado). Los tipos de TypeScript se generan con `npm run codegen` en `src/graphql/generado.ts`, que no se versiona. |
 | Ejemplos de operaciones de pedidos | Kloster | `crearPedido`, `pedido`, `pedidos` y `cambiarEstadoPedido` en [docs/operaciones/pedidos.md](docs/operaciones/pedidos.md). |
 | Ejemplos de operaciones de catálogo, sesión y administración | Gian | Catálogo, sesión, reseñas, administración, panel y subida de imágenes en [docs/operaciones/catalogo-sesion-admin.md](docs/operaciones/catalogo-sesion-admin.md), con variables, respuestas y errores. |
 
@@ -177,6 +177,103 @@ De REST quedan solo tres rutas. El resto de `/api` responde 404.
 | GET | `/api/salud` | Healthcheck del contenedor |
 | GET | `/api/csrf-token` | Token anti-CSRF para subir imágenes |
 | POST | `/api/admin/imagenes` | Subida de imágenes del panel. Exige rol `admin` y el token en la cabecera `X-CSRF-Token` |
+
+### Esquema SDL final
+
+Es el contenido de [`src/graphql/schema.graphql`](src/graphql/schema.graphql), sin los comentarios de cabecera. Los comentarios `#` de cada operación indican qué rol la puede usar; el control real lo hace cada resolver. Además:
+
+- Los enums tienen valores internos iguales a los de la base (`PENDIENTE` es `abierto`, `ADMIN` es `admin`, `EXPRESO` es `espresso`): están en `src/graphql/resolvers/enums.ts`.
+- `limite` acepta hasta 50 elementos.
+- `resetear` y `sembrar` no están en este esquema: viven en `src/graphql/schema.test.graphql` y solo se cargan con `NODE_ENV=test`.
+
+```graphql
+enum TipoProducto { EXPRESO FILTRADO PASTELERIA }
+enum EstadoPedido { PENDIENTE EN_PREPARACION LISTO ENTREGADO CANCELADO }
+enum Rol { ADMIN BARISTA MOZO CLIENTE }
+
+type Variedad { nombre: String! descripcion: String! }
+
+type Producto {
+  id: ID!
+  tipo: TipoProducto!
+  nombre: String!
+  tamanio: String
+  gramosCafe: Int
+  variedad: Variedad
+  precio: Int! # resultado de calcularPrecio(), en pesos
+}
+
+type ItemPedido { producto: Producto! cantidad: Int! subtotal: Int! }
+
+type Mesa {
+  id: ID!
+  numero: Int!
+  pedidos(estado: EstadoPedido): [Pedido!]! # BARISTA, MOZO, ADMIN (falla 30)
+}
+
+type Pedido {
+  id: ID!
+  mesa: Mesa # null = para retirar en la barra
+  estado: EstadoPedido!
+  items: [ItemPedido!]!
+  total: Int!
+  creadoEn: String! # ISO 8601
+}
+
+type Resena { id: ID! autor: String! texto: String! puntaje: Int! creadaEn: String! }
+type Usuario { id: ID! usuario: String! rol: Rol! }
+type ReporteOrigen { origen: String! unidades: Int! facturado: Int! }
+
+type ProductoVendido { nombre: String! tipo: TipoProducto! unidades: Int! }
+type UnidadesPorTipo { tipo: TipoProducto! unidades: Int! }
+type ResumenVentas {
+  facturado: Int!
+  pedidos: Int!
+  ticketPromedio: Int!
+  masVendido: ProductoVendido
+  unidadesPorTipo: [UnidadesPorTipo!]!
+}
+
+input FiltroProductos { tipo: TipoProducto origen: String texto: String precioMax: Int }
+input ItemPedidoInput { productoId: ID! cantidad: Int! }
+input NuevoPedidoInput { mesaId: Int items: [ItemPedidoInput!]! }
+input ProductoInput {
+  tipo: TipoProducto!
+  nombre: String!
+  origen: String
+  tamanio: String
+  gramosCafe: Int
+  precioBase: Int!
+  precioPorGramo: Int
+  descripcion: String
+}
+
+type Query {
+  productos(filtro: FiltroProductos, limite: Int): [Producto!]!
+  producto(id: ID!): Producto
+  pedido(id: ID!): Pedido
+  pedidos(mesaId: Int, estado: EstadoPedido, limite: Int): [Pedido!]! # BARISTA, MOZO, ADMIN
+  resenas: [Resena!]!
+  reportePorOrigen(desde: String, hasta: String): [ReporteOrigen!]! # ADMIN
+  resumenVentas: ResumenVentas! # ADMIN
+  usuarios: [Usuario!]! # ADMIN
+  yo: Usuario
+}
+
+type Mutation {
+  login(usuario: String!, contrasena: String!): Usuario!
+  logout: Boolean!
+  crearPedido(input: NuevoPedidoInput!): Pedido!
+  cambiarEstadoPedido(id: ID!, estado: EstadoPedido!): Pedido! # BARISTA, ADMIN
+  crearResena(texto: String!, puntaje: Int!): Resena! # usuario logueado
+  cambiarRol(usuarioId: ID!, rol: Rol!): Usuario! # ADMIN
+  probarConexion(host: String!): Boolean! # ADMIN
+  crearProducto(input: ProductoInput!): Producto! # ADMIN
+  actualizarProducto(id: ID!, input: ProductoInput!): Producto! # ADMIN
+  eliminarProducto(id: ID!): Producto! # ADMIN
+  cambiarContrasena(nueva: String!): Boolean! # ADMIN, como en el TP4
+}
+```
 
 ### Reglas de negocio
 
